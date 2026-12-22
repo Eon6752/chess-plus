@@ -138,6 +138,10 @@ export const App: React.FC = () => {
 
   const workerRef = useRef<Worker | null>(null);
   const workerReqIdRef = useRef<number>(1);
+  // Separate background worker for strong bots (Berserk) so the UI never freezes
+  const botWorkerRef = useRef<Worker | null>(null);
+  const botReqIdRef = useRef<number>(0);
+  const botMoveHandlerRef = useRef<((msg: WorkerResponse) => void) | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisProgress, setAnalysisProgress] = useState<{ completed: number; total: number }>({
     completed: 0,
@@ -192,9 +196,20 @@ export const App: React.FC = () => {
       }
     };
 
+    const botWorker = new Worker(
+      new URL('./workers/analysis.worker.ts', import.meta.url),
+      { type: 'module' }
+    );
+    botWorkerRef.current = botWorker;
+    botWorker.onmessage = (e: MessageEvent<WorkerResponse>) => {
+      botMoveHandlerRef.current?.(e.data);
+    };
+
     return () => {
       worker.terminate();
       workerRef.current = null;
+      botWorker.terminate();
+      botWorkerRef.current = null;
     };
   }, []);
 
@@ -479,6 +494,44 @@ export const App: React.FC = () => {
     }
 
     setIsBotThinking(true);
+
+    // Strong Berserk engine runs off-thread in its own Web Worker
+    if (selectedBot.id === 'berserk-ai' && botWorkerRef.current) {
+      const reqId = ++botReqIdRef.current;
+      const fenAtRequest = game.fen();
+      botMoveHandlerRef.current = (msg) => {
+        if (msg.type !== 'BOT_MOVE_DONE' || msg.requestId !== reqId) return;
+        if (botReqIdRef.current !== reqId) return;
+        const g = gameRef.current;
+        if (g.fen() !== fenAtRequest || !msg.move) {
+          setIsBotThinking(false);
+          return;
+        }
+        try {
+          const executed = g.move(msg.move);
+          if (executed) {
+            syncFromGameRef();
+            if (g.isGameOver()) setPostGameModalDismissed(false);
+            playSoundForMove(g, executed.flags, executed.captured);
+          }
+        } catch {
+          // ignore invalid engine move
+        }
+        setIsBotThinking(false);
+      };
+      const payload: WorkerRequest = {
+        type: 'BOT_MOVE',
+        requestId: reqId,
+        fen: fenAtRequest,
+        botId: selectedBot.id,
+        timeMs: 1500,
+      };
+      botWorkerRef.current.postMessage(payload);
+      return () => {
+        botReqIdRef.current++; // invalidate stale replies
+      };
+    }
+
     const timer = window.setTimeout(() => {
       const chosen = pickStarterBotMove(game.fen(), selectedBot.id);
       if (chosen) {

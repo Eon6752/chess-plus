@@ -22,6 +22,26 @@ export const BOT_PROFILES: BotProfile[] = [
     },
   },
   {
+    id: 'berserk-ai',
+    elo: 1900,
+    styleTag: 'aggressive',
+    available: true,
+    avatarText: 'BK',
+    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30',
+    name: {
+      ru: 'Берсерк • Атакующий',
+      en: 'Berserk • Aggressor',
+    },
+    subtitle: {
+      ru: 'Жертвует всё ради атаки на короля',
+      en: 'Sacrifices anything for a king attack',
+    },
+    description: {
+      ru: 'Сильный агрессивный движок в фоновом потоке: перебор на 3–5 полуходов с форсированными разменами, двойной вес атаки на короля и любовь к шахам. Заметно сильнее остальных ботов.',
+      en: 'Strong aggressive engine in a background thread: 3–5 ply search with forcing capture lines, double weight on king attacks and a love for checks. Much stronger than the other bots.',
+    },
+  },
+  {
     id: 'novice-bot',
     elo: 700,
     styleTag: 'chaotic',
@@ -79,26 +99,6 @@ export const BOT_PROFILES: BotProfile[] = [
     description: {
       ru: 'Следующий этап подключения: полноценный движок Stockfish с тонкой настройкой силы (ELO 1000–3000).',
       en: 'Next integration milestone: full Stockfish WASM engine with adjustable strength (ELO 1000–3000).',
-    },
-  },
-  {
-    id: 'berserk-ai',
-    elo: 1800,
-    styleTag: 'aggressive',
-    available: false,
-    avatarText: 'BK',
-    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30',
-    name: {
-      ru: 'Берсерк • Атакующий',
-      en: 'Berserk • Aggressor',
-    },
-    subtitle: {
-      ru: 'Жертвы материала ради атаки на короля',
-      en: 'Sacrifices material for king attacks',
-    },
-    description: {
-      ru: 'Слот под «характерного» бота с повышенным весом шахов, открытых линий и давления на короля.',
-      en: 'Personality bot slot weighted toward checks, open files, and relentless king pressure.',
     },
   },
 ];

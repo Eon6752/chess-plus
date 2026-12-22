@@ -387,7 +387,195 @@ function classifyMove(
   return 'blunder';
 }
 
+// ================= BERSERK BOT ENGINE (iterative deepening negamax) =================
+const ATTACK_WEIGHT: Record<PieceRole, number> = { p: 3, n: 9, b: 6, r: 7, q: 14, k: 0 };
+const SEARCH_TIMEOUT = { timeout: true };
+let searchDeadline = 0;
+let searchNodes = 0;
+let berserkColor: PieceColor = 'w';
+
+function berserkEvalWhite(game: Chess): number {
+  const board = game.board();
+  let score = 0;
+  let wkR = -1;
+  let wkC = -1;
+  let bkR = -1;
+  let bkC = -1;
+  let wB = 0;
+  let bB = 0;
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p) continue;
+      const pstRow = p.color === 'w' ? r : 7 - r;
+      const val = PIECE_BASE_CP[p.type] + PST[p.type][pstRow][c];
+      if (p.color === 'w') {
+        score += val;
+        if (p.type === 'b') wB++;
+        if (p.type === 'k') {
+          wkR = r;
+          wkC = c;
+        }
+      } else {
+        score -= val;
+        if (p.type === 'b') bB++;
+        if (p.type === 'k') {
+          bkR = r;
+          bkC = c;
+        }
+      }
+    }
+  }
+  if (wB >= 2) score += 26;
+  if (bB >= 2) score -= 26;
+
+  // King-attack pressure: pieces close to the enemy king. Berserk's own attackers count much more!
+  if (wkR >= 0 && bkR >= 0) {
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const p = board[r][c];
+        if (!p || p.type === 'k') continue;
+        const kr = p.color === 'w' ? bkR : wkR;
+        const kc = p.color === 'w' ? bkC : wkC;
+        const dist = Math.max(Math.abs(r - kr), Math.abs(c - kc));
+        if (dist <= 3) {
+          const mult = p.color === berserkColor ? 2.2 : 0.9;
+          const bonus = ATTACK_WEIGHT[p.type] * (4 - dist) * mult;
+          score += p.color === 'w' ? bonus : -bonus;
+        }
+      }
+    }
+  }
+  return score;
+}
+
+function sideEval(game: Chess): number {
+  const w = berserkEvalWhite(game);
+  return game.turn() === 'w' ? w : -w;
+}
+
+function tickNodes() {
+  searchNodes++;
+  if ((searchNodes & 511) === 0 && Date.now() > searchDeadline) {
+    throw SEARCH_TIMEOUT;
+  }
+}
+
+function berserkQuiesce(game: Chess, alpha: number, beta: number, qDepth: number): number {
+  tickNodes();
+  const stand = sideEval(game);
+  if (stand >= beta) return stand;
+  if (stand > alpha) alpha = stand;
+  if (qDepth === 0) return stand;
+
+  const caps = orderMoves(
+    game.moves({ verbose: true }).filter((m) => m.captured || m.promotion)
+  );
+  for (const m of caps) {
+    game.move(m);
+    const s = -berserkQuiesce(game, -beta, -alpha, qDepth - 1);
+    game.undo();
+    if (s >= beta) return s;
+    if (s > alpha) alpha = s;
+  }
+  return alpha;
+}
+
+function berserkNegamax(
+  game: Chess,
+  depth: number,
+  alpha: number,
+  beta: number,
+  ply: number
+): number {
+  tickNodes();
+  const inCheck = game.inCheck();
+  if (inCheck && ply < 10) depth += 1; // check extension: never stand pat while in check
+  if (depth <= 0) return berserkQuiesce(game, alpha, beta, 4);
+
+  const moves = game.moves({ verbose: true });
+  if (moves.length === 0) return inCheck ? -30000 + ply : 0;
+
+  let best = -Infinity;
+  for (const m of orderMoves(moves)) {
+    game.move(m);
+    const s = -berserkNegamax(game, depth - 1, -beta, -alpha, ply + 1);
+    game.undo();
+    if (s > best) best = s;
+    if (s > alpha) alpha = s;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+
+function berserkSearch(
+  fen: string,
+  timeMs: number
+): { move: Move; depth: number; score: number } | null {
+  const game = new Chess(fen);
+  berserkColor = game.turn();
+  const rootMoves = orderMoves(game.moves({ verbose: true }));
+  if (rootMoves.length === 0) return null;
+  if (rootMoves.length === 1) return { move: rootMoves[0], depth: 0, score: 0 };
+
+  searchDeadline = Date.now() + timeMs;
+  searchNodes = 0;
+
+  let bestMove = rootMoves[0];
+  let bestScore = 0;
+  let completedDepth = 0;
+  let ordered = rootMoves;
+
+  for (let depth = 1; depth <= 6; depth++) {
+    const iterStart = Date.now();
+    try {
+      let alpha = -Infinity;
+      let iterBest = ordered[0];
+      let iterScore = -Infinity;
+      const scores = new Map<string, number>();
+
+      for (const m of ordered) {
+        game.move(m);
+        let s = -berserkNegamax(game, depth - 1, -Infinity, -alpha, 1);
+        game.undo();
+        if (m.san.includes('+')) s += 12; // Berserk loves giving checks
+        scores.set(m.san, s);
+        if (s > iterScore) {
+          iterScore = s;
+          iterBest = m;
+        }
+        if (s > alpha) alpha = s;
+      }
+
+      bestMove = iterBest;
+      bestScore = iterScore;
+      completedDepth = depth;
+      ordered = [...ordered].sort(
+        (a, b) => (scores.get(b.san) ?? -Infinity) - (scores.get(a.san) ?? -Infinity)
+      );
+
+      if (iterScore >= 29000) break; // found a forced mate
+      const iterTime = Date.now() - iterStart;
+      // Next depth usually costs several times more; stop early if it clearly won't finish
+      if (Date.now() + iterTime * 3 > searchDeadline) break;
+    } catch (e) {
+      if (e === SEARCH_TIMEOUT) break;
+      throw e;
+    }
+  }
+
+  return { move: bestMove, depth: completedDepth, score: bestScore };
+}
+
 export type WorkerRequest =
+  | {
+      type: 'BOT_MOVE';
+      requestId: number;
+      fen: string;
+      botId: string;
+      timeMs: number;
+    }
   | {
       type: 'ANALYZE_GAME';
       requestId: number;
@@ -402,6 +590,12 @@ export type WorkerRequest =
     };
 
 export type WorkerResponse =
+  | {
+      type: 'BOT_MOVE_DONE';
+      requestId: number;
+      move: { from: string; to: string; promotion?: string } | null;
+      depth: number;
+    }
   | {
       type: 'PROGRESS';
       requestId: number;
@@ -422,6 +616,25 @@ export type WorkerResponse =
 
 self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
+
+  if (msg.type === 'BOT_MOVE') {
+    let res: ReturnType<typeof berserkSearch> = null;
+    try {
+      res = berserkSearch(msg.fen, msg.timeMs);
+    } catch {
+      res = null;
+    }
+    const out: WorkerResponse = {
+      type: 'BOT_MOVE_DONE',
+      requestId: msg.requestId,
+      move: res
+        ? { from: res.move.from, to: res.move.to, promotion: res.move.promotion }
+        : null,
+      depth: res ? res.depth : 0,
+    };
+    self.postMessage(out);
+    return;
+  }
 
   if (msg.type === 'EVAL_SINGLE') {
     const res = evaluatePositionFast(msg.fen);
