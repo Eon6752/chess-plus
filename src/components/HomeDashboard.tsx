@@ -26,7 +26,6 @@ interface HomeDashboardProps {
   onQuickLoadFen: (fen: string, targetTab: 'play' | 'analysis') => boolean;
 }
 
-// Dynamic Italian / Tactical preview FEN for the decorative hero board
 const HERO_PREVIEW_FEN =
   'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 5';
 
@@ -59,15 +58,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* ================= HERO BANNER (Chess.com-style Preview + Primary CTAs) ================= */}
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/90 p-5 sm:p-7 shadow-sm flex flex-col md:flex-row items-center gap-6 sm:gap-8">
-          {/* Interactive Decorative Mini-Board */}
+    <div className="flex-1 h-full overflow-y-auto px-3.5 py-4 sm:px-8 sm:py-8">
+      <div className="max-w-5xl mx-auto space-y-4 sm:space-y-6 pb-4">
+        {/* ================= HERO BANNER ================= */}
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/90 p-4 sm:p-7 shadow-sm flex flex-col md:flex-row items-center gap-4 sm:gap-8">
+          {/* Interactive Decorative Mini-Board (compact on mobile, larger on desktop) */}
           <button
             type="button"
             onClick={() => onNavigate('play')}
-            className="group relative w-52 sm:w-60 aspect-square shrink-0 rounded-xl overflow-hidden shadow-lg ring-1 ring-zinc-300 dark:ring-zinc-800 transition-transform duration-200 hover:scale-[1.015] focus:outline-none"
+            className="group relative w-36 sm:w-56 md:w-60 aspect-square shrink-0 rounded-xl overflow-hidden shadow-lg ring-1 ring-zinc-300 dark:ring-zinc-800 transition-transform duration-200 hover:scale-[1.015] focus:outline-none"
             title={t.home.quickStartBtn}
           >
             <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
@@ -108,7 +107,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               )}
             </div>
 
-            {/* Decorative Best-Move SVG Arrow on Hero Mini-Board */}
             <svg
               viewBox="0 0 800 800"
               className="absolute inset-0 w-full h-full pointer-events-none"
@@ -137,22 +135,21 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               />
             </svg>
 
-            {/* Hover Overlay Pill */}
-            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-end justify-end p-2.5">
-              <span className="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-zinc-900/90 text-white backdrop-blur-sm shadow">
-                Eval +0.4 ★
+            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-end justify-end p-2">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-zinc-900/90 text-white backdrop-blur-sm shadow">
+                +0.4 ★
               </span>
             </div>
           </button>
 
           {/* Hero Copy & Primary Buttons */}
-          <div className="flex-1 text-center md:text-left space-y-4">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-              <Sparkles className="w-3.5 h-3.5" />
+          <div className="flex-1 text-center md:text-left space-y-3 sm:space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               <span>{t.home.badge}</span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 leading-tight">
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 leading-snug sm:leading-tight">
               {t.home.heroTitle}
             </h1>
 
@@ -160,11 +157,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               {t.home.heroSubtitle}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigate('play')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{t.home.quickStartBtn}</span>
@@ -173,7 +170,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('editor')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 transition"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/70 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 transition"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span>{t.home.openEditorBtn}</span>
@@ -182,95 +179,91 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
         </div>
 
-        {/* ================= 4 MAIN FEATURE TILES (Chess.com Lobby Cards) ================= */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* 1. Play Bots */}
+        {/* ================= 4 MAIN FEATURE TILES (2x2 Grid on Mobile!) ================= */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
           <button
             type="button"
             onClick={() => onNavigate('play')}
-            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-zinc-400 dark:hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-4 shadow-sm"
+            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
           >
-            <div className="space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <Swords className="w-5 h-5" />
+            <div className="space-y-2">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                <Swords className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {t.home.cards.playTitle}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
                 {t.home.cards.playDesc}
               </p>
             </div>
-            <div className="flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-indigo-600 dark:text-indigo-400">
               <span>{t.home.cards.playAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </button>
 
-          {/* 2. Game Review & Analysis */}
           <button
             type="button"
             onClick={() => onNavigate('analysis')}
-            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-zinc-400 dark:hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-4 shadow-sm"
+            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
           >
-            <div className="space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <BarChart3 className="w-5 h-5" />
+            <div className="space-y-2">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {t.home.cards.analysisTitle}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
                 {t.home.cards.analysisDesc}
               </p>
             </div>
-            <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400">
               <span>{t.home.cards.analysisAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </button>
 
-          {/* 3. Position Editor */}
           <button
             type="button"
             onClick={() => onNavigate('editor')}
-            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-zinc-400 dark:hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-4 shadow-sm"
+            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
           >
-            <div className="space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <SlidersHorizontal className="w-5 h-5" />
+            <div className="space-y-2">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <SlidersHorizontal className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {t.home.cards.editorTitle}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
                 {t.home.cards.editorDesc}
               </p>
             </div>
-            <div className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400">
               <span>{t.home.cards.editorAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </button>
 
-          {/* 4. Game Modes */}
           <button
             type="button"
             onClick={() => onNavigate('modes')}
-            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 hover:border-zinc-400 dark:hover:border-zinc-700 p-4 transition flex flex-col justify-between gap-4 shadow-sm"
+            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
           >
-            <div className="space-y-2.5">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <Compass className="w-5 h-5" />
+            <div className="space-y-2">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                <Compass className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {t.home.cards.modesTitle}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
                 {t.home.cards.modesDesc}
               </p>
             </div>
-            <div className="flex items-center gap-1 text-xs font-semibold text-rose-600 dark:text-rose-400 group-hover:translate-x-0.5 transition-transform">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400">
               <span>{t.home.cards.modesAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
@@ -278,13 +271,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
 
         {/* ================= QUICK BOT LINEUP & FEN LAUNCHER ================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* Quick Select Bots */}
-          <div className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 space-y-3.5 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-4">
+          <div className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 space-y-3 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Bot className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                <h3 className="text-sm font-semibold">
+                <h3 className="text-xs sm:text-sm font-semibold">
                   {t.home.botsSectionTitle}
                 </h3>
               </div>
@@ -297,13 +289,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {BOT_PROFILES.slice(0, 4).map((bot) => {
                 const isCurrent = bot.id === selectedBotId;
                 return (
                   <div
                     key={bot.id}
-                    className={`rounded-xl border p-3 flex items-center justify-between gap-3 ${
+                    className={`rounded-xl border p-2.5 sm:p-3 flex items-center justify-between gap-2.5 ${
                       bot.available
                         ? 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/40'
                         : 'border-dashed border-zinc-200 dark:border-zinc-800 opacity-75'
@@ -311,7 +303,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${bot.accentClass}`}
+                        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${bot.accentClass}`}
                       >
                         {bot.avatarText}
                       </div>
@@ -334,10 +326,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => onQuickPlayWithBot(bot.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0 transition ${
                           isCurrent
                             ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
+                            : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
                         }`}
                       >
                         {t.home.playVsThisBot}
@@ -353,12 +345,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
           </div>
 
-          {/* Quick FEN Importer */}
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-sm">
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold">{t.home.fenQuickTitle}</h3>
+              <h3 className="text-xs sm:text-sm font-semibold">{t.home.fenQuickTitle}</h3>
               <textarea
-                rows={3}
+                rows={2}
                 value={quickFen}
                 onChange={(e) => {
                   setQuickFen(e.target.value);

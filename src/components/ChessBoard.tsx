@@ -106,6 +106,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     piece: BoardPiece;
     x: number;
     y: number;
+    isTouch: boolean;
+    hoverSquare: string | null;
     hasMoved: boolean;
   } | null>(null);
 
@@ -178,12 +180,14 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
     const handlePointerMove = (e: PointerEvent) => {
       if (dragState) {
+        const hovered = getSquareFromClientCoords(e.clientX, e.clientY);
         setDragState((prev) =>
           prev
             ? {
                 ...prev,
                 x: e.clientX,
                 y: e.clientY,
+                hoverSquare: hovered,
                 hasMoved:
                   prev.hasMoved ||
                   Math.hypot(e.clientX - prev.x, e.clientY - prev.y) > 4,
@@ -307,6 +311,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             piece: p,
             x: e.clientX,
             y: e.clientY,
+            isTouch: e.pointerType === 'touch',
+            hoverSquare: square,
             hasMoved: false,
           });
         }
@@ -347,6 +353,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       piece: pieceOnSq,
       x: e.clientX,
       y: e.clientY,
+      isTouch: e.pointerType === 'touch',
+      hoverSquare: square,
       hasMoved: false,
     });
   };
@@ -416,6 +424,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 ? CLASSIFICATION_META[moveBadge.classification]
                 : null;
 
+            const isTouchDropHover = Boolean(
+              dragState &&
+                dragState.isTouch &&
+                dragState.hasMoved &&
+                dragState.hoverSquare === square
+            );
+
             return (
               <div
                 key={square}
@@ -435,6 +450,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     : 'cursor-default'
                 }`}
               >
+                {isTouchDropHover && (
+                  <div className="absolute inset-0 z-20 ring-inset ring-4 ring-white/80 bg-white/20 pointer-events-none" />
+                )}
                 {isLastMove && (
                   <div
                     className="absolute inset-0 pointer-events-none"
@@ -619,7 +637,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         </svg>
       )}
 
-      {/* Floating Dragged Piece */}
+      {/* Floating Dragged Piece (offset above finger on touch screens!) */}
       {dragState && dragState.hasMoved && boardRef.current && (
         <div
           style={{
@@ -628,7 +646,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             top: dragState.y,
             width: boardRef.current.getBoundingClientRect().width / 8,
             height: boardRef.current.getBoundingClientRect().height / 8,
-            transform: 'translate(-50%, -50%) scale(1.08)',
+            transform: dragState.isTouch
+              ? 'translate(-50%, -92%) scale(1.28)'
+              : 'translate(-50%, -50%) scale(1.08)',
           }}
           className="pointer-events-none z-50 drop-shadow-xl"
         >

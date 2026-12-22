@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Move } from 'chess.js';
-import { ArrowLeftRight, Eraser, Info } from 'lucide-react';
+import { ArrowLeftRight, Eraser, Info, SlidersHorizontal } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
-import { LeftSidebar } from './components/LeftSidebar';
+import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
+import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
 import { RightPanel } from './components/RightPanel';
 import { BOT_PROFILES } from './constants/catalog';
 import { translations } from './i18n/translations';
@@ -96,7 +97,6 @@ function computeMaterialAndCaptures(pieces: Record<string, BoardPiece>) {
 }
 
 export const App: React.FC = () => {
-  // Preferences
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('chessplus_theme');
     return saved === 'light' || saved === 'dark' ? saved : 'dark';
@@ -120,11 +120,9 @@ export const App: React.FC = () => {
   const [selectedBotId, setSelectedBotId] = useState<string>('tactical-club');
   const [selectedModeId, setSelectedModeId] = useState<string>('standard');
 
-  // Review visual toggles (active ONLY in Post-Game Analysis, zero overhead during Play!)
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
 
-  // Game state
   const gameRef = useRef<Chess>(new Chess(STANDARD_START_FEN));
   const [startFen, setStartFen] = useState<string>(STANDARD_START_FEN);
   const [isCustomStartPosition, setIsCustomStartPosition] = useState<boolean>(false);
@@ -138,7 +136,6 @@ export const App: React.FC = () => {
   const [orientation, setOrientation] = useState<PieceColor>('w');
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
 
-  // Dedicated off-thread Analysis Web Worker & O(1) caches
   const workerRef = useRef<Worker | null>(null);
   const workerReqIdRef = useRef<number>(1);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -149,11 +146,9 @@ export const App: React.FC = () => {
   const [cachedGameReview, setCachedGameReview] = useState<GameReviewSummary | null>(null);
   const [singleFenCache, setSingleFenCache] = useState<Record<string, LiveEvalResult>>({});
 
-  // User right-click annotations
   const [userArrows, setUserArrows] = useState<BoardArrow[]>([]);
   const [highlights, setHighlights] = useState<HighlightedSquare[]>([]);
 
-  // Position Editor state
   const [editorPieces, setEditorPieces] = useState<Record<string, BoardPiece>>(() => {
     return parseFenToEditor(STANDARD_START_FEN)?.pieces || {};
   });
@@ -175,7 +170,6 @@ export const App: React.FC = () => {
     [selectedBotId]
   );
 
-  // Initialize Web Worker once
   useEffect(() => {
     const worker = new Worker(
       new URL('./workers/analysis.worker.ts', import.meta.url),
@@ -225,7 +219,6 @@ export const App: React.FC = () => {
     localStorage.setItem('chessplus_sound', soundEnabled ? 'on' : 'off');
   }, [soundEnabled]);
 
-  // Keyboard arrow stepping (instant 0ms!)
   useEffect(() => {
     if (activeTab === 'home' || activeTab === 'editor') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -248,7 +241,6 @@ export const App: React.FC = () => {
     [startFen, moveHistory]
   );
 
-  // Trigger one-time Web Worker scan ONLY when entering Analysis tab and cache isn't already built!
   useEffect(() => {
     if (activeTab !== 'analysis') return;
     const worker = workerRef.current;
@@ -277,7 +269,6 @@ export const App: React.FC = () => {
       };
       worker.postMessage(payload);
     } else {
-      // Standalone custom FEN with 0 moves played
       if (singleFenCache[startFen]) {
         setIsAnalyzing(false);
         return;
@@ -321,7 +312,6 @@ export const App: React.FC = () => {
     setActivePly(hist.length);
   }, [startFen]);
 
-  // O(1) Instantaneous Cached Review Lookup — ZERO main-thread search!
   const activeGameReview =
     cachedGameReview && cachedGameReview.signature === gameSignature
       ? cachedGameReview
@@ -338,7 +328,6 @@ export const App: React.FC = () => {
     return EMPTY_EVAL;
   }, [activeTab, activeGameReview, activePly, verboseMoves.length, singleFenCache, viewedFen]);
 
-  // On-board circular classification badge (!!, !?, ★, ?!, ?, ??) when reviewing moves!
   const moveBadge = useMemo(() => {
     if (activeTab !== 'analysis' || isAnalyzing || !activeGameReview || activePly < 1) {
       return null;
@@ -348,7 +337,6 @@ export const App: React.FC = () => {
     return { square: rec.to, classification: rec.classification };
   }, [activeTab, isAnalyzing, activeGameReview, activePly]);
 
-  // Combine user right-click arrows with instant cached Best Move arrow in Analysis
   const displayedArrows = useMemo(() => {
     if (
       activeTab === 'analysis' &&
@@ -477,7 +465,6 @@ export const App: React.FC = () => {
     [isAtLatestPly, isGameFinished, syncFromGameRef, playSoundForMove]
   );
 
-  // Bot automatic response in Play view
   useEffect(() => {
     if (activeTab !== 'play' || !isAtLatestPly || isGameFinished) return;
     if (selectedBot.styleTag === 'human') {
@@ -574,7 +561,6 @@ export const App: React.FC = () => {
     soundEngine.play('move');
   };
 
-  // Editor computed FEN & actions
   const editorFen = useMemo(
     () =>
       buildFenFromEditor({
@@ -684,6 +670,7 @@ export const App: React.FC = () => {
   };
 
   const isEditorMode = activeTab === 'editor';
+  const isCatalogTab = activeTab === 'bots' || activeTab === 'modes';
   const shouldShowEvalBar = activeTab === 'analysis' && !isAnalyzing && showEvalBar;
   const displayedPieces = isEditorMode ? editorPieces : playPieces;
   const material = useMemo(
@@ -747,9 +734,16 @@ export const App: React.FC = () => {
         }
       : null;
 
+  // Dynamic mobile board max-width so board + player strips + mobile dock all fit on 1 phone screen without scrolling!
+  const boardContainerWidthClass = isEditorMode
+    ? 'max-w-[min(94vw,calc(100dvh-335px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : activeTab === 'analysis'
+    ? 'max-w-[min(95vw,calc(100dvh-320px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : 'max-w-[min(95vw,calc(100dvh-285px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
+
   return (
     <div className="h-[100dvh] w-full flex flex-col lg:flex-row bg-zinc-100/70 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden">
-      {/* Left Navigation Sidebar */}
+      {/* Top Header (Mobile) / Left Sidebar (Desktop) */}
       <LeftSidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -777,11 +771,16 @@ export const App: React.FC = () => {
         />
       ) : (
         /* VIEW 2: BOARD WORKSPACE + RIGHT PANEL */
-        <div className="flex-1 h-full flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden min-w-0">
-          <main className="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 lg:p-6 min-w-0 shrink-0 lg:shrink">
-            <div className="w-full max-w-[min(92vw,630px)] lg:max-w-[min(calc(100dvh-148px),640px)] flex flex-col gap-2">
-              {/* Status / Mode Header Strip */}
-              <div className="flex items-center justify-between px-1 gap-2">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden min-w-0">
+          {/* Center Board Stage (hidden on mobile ONLY when browsing full-screen Bots or Modes catalogs!) */}
+          <main
+            className={`${
+              isCatalogTab ? 'hidden lg:flex' : 'flex'
+            } flex-1 min-h-0 flex-col items-center justify-center px-2.5 py-2 sm:p-5 lg:p-6 min-w-0 overflow-hidden`}
+          >
+            <div className={`w-full ${boardContainerWidthClass} flex flex-col gap-1.5 sm:gap-2`}>
+              {/* Desktop Status Strip (hidden on mobile to save vertical space, shown compactly in player/top bars) */}
+              <div className="hidden lg:flex items-center justify-between px-1 gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
@@ -844,19 +843,47 @@ export const App: React.FC = () => {
                 )}
               </div>
 
-              {/* Top Player Strip */}
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm">
-                <div className="flex items-center gap-2.5 min-w-0">
+              {/* Mobile Horizontal Move Ribbon & Analysis Banner */}
+              <MobileTopRibbon
+                activeTab={activeTab}
+                language={language}
+                t={t}
+                moveHistory={moveHistory}
+                activePly={activePly}
+                onStepToPly={setActivePly}
+                selectedBot={selectedBot}
+                playerColor={playerColor}
+                onChangePlayerColor={(col) =>
+                  startFreshGame(
+                    isCustomStartPosition ? startFen : STANDARD_START_FEN,
+                    col,
+                    isCustomStartPosition
+                  )
+                }
+                onSelectTab={setActiveTab}
+                isAnalyzing={isAnalyzing}
+                analysisProgress={analysisProgress}
+                liveEval={instantCachedEval}
+                gameReview={activeGameReview}
+              />
+
+              {/* Top Player Strip (hidden in Editor mode on mobile to maximize board size!) */}
+              <div
+                className={`${
+                  isEditorMode ? 'hidden lg:flex' : 'flex'
+                } items-center justify-between px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[11px] shrink-0 ${topProfile.badgeClass}`}
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[10px] sm:text-[11px] shrink-0 ${topProfile.badgeClass}`}
                   >
                     {topProfile.badge}
                   </div>
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-xs sm:text-sm font-semibold truncate">
                       {topProfile.title}
                     </span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                    <span className="text-[10px] sm:text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                       {topProfile.meta}
                     </span>
                     {topProfile.thinking && (
@@ -865,10 +892,10 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  <div className="hidden sm:flex items-center -space-x-1.5">
-                    {topCaptured.slice(0, 10).map((role, idx) => (
-                      <div key={idx} className="w-4 h-4">
+                <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center -space-x-1.5">
+                    {topCaptured.slice(0, 8).map((role, idx) => (
+                      <div key={idx} className="w-3.5 h-3.5 sm:w-4 sm:h-4">
                         <PieceSvg
                           piece={{ color: topColor === 'w' ? 'b' : 'w', type: role }}
                         />
@@ -876,15 +903,15 @@ export const App: React.FC = () => {
                     ))}
                   </div>
                   {topAdv > 0 && (
-                    <span className="text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 ml-1">
+                    <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 ml-0.5">
                       +{topAdv}
                     </span>
                   )}
                 </div>
               </div>
 
-              {/* Board Row: Cached EvalBar (in Review) + Interactive ChessBoard */}
-              <div className="flex items-stretch gap-2 w-full">
+              {/* Board Row: Optional EvalBar + Interactive ChessBoard */}
+              <div className="flex items-stretch gap-1.5 sm:gap-2 w-full">
                 {shouldShowEvalBar && (
                   <EvalBar
                     evalWhiteCp={instantCachedEval.evalWhiteCp}
@@ -921,39 +948,67 @@ export const App: React.FC = () => {
               </div>
 
               {/* Bottom Player Strip */}
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center justify-between px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[11px] shrink-0 ${bottomProfile.badgeClass}`}
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[10px] sm:text-[11px] shrink-0 ${bottomProfile.badgeClass}`}
                   >
                     {bottomProfile.badge}
                   </div>
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className="text-xs sm:text-sm font-semibold truncate">
-                      {bottomProfile.title}
+                      {isEditorMode ? t.status.editorActive : bottomProfile.title}
                     </span>
-                    <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
-                      {bottomProfile.meta}
-                    </span>
+                    {!isEditorMode && (
+                      <span className="text-[10px] sm:text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
+                        {bottomProfile.meta}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="hidden sm:flex items-center -space-x-1.5 ml-1">
-                    {bottomCaptured.slice(0, 10).map((role, idx) => (
-                      <div key={idx} className="w-4 h-4">
-                        <PieceSvg
-                          piece={{ color: bottomColor === 'w' ? 'b' : 'w', type: role }}
-                        />
+                  {!isEditorMode && (
+                    <>
+                      <div className="flex items-center -space-x-1.5 ml-0.5">
+                        {bottomCaptured.slice(0, 8).map((role, idx) => (
+                          <div key={idx} className="w-3.5 h-3.5 sm:w-4 sm:h-4">
+                            <PieceSvg
+                              piece={{
+                                color: bottomColor === 'w' ? 'b' : 'w',
+                                type: role,
+                              }}
+                            />
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                  {bottomAdv > 0 && (
-                    <span className="text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400">
-                      +{bottomAdv}
-                    </span>
+                      {bottomAdv > 0 && (
+                        <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400">
+                          +{bottomAdv}
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
+                  {/* Mobile Status Pill (Check / Turn) */}
+                  {!isEditorMode && (
+                    <span
+                      className={`lg:hidden text-[11px] font-semibold mr-1 ${
+                        kingInCheckSquare
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : isGameFinished
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {activeTab === 'play' && isBotThinking
+                        ? '...'
+                        : kingInCheckSquare
+                        ? t.status.check
+                        : ''}
+                    </span>
+                  )}
+
                   {(userArrows.length > 0 || highlights.length > 0) && (
                     <button
                       type="button"
@@ -967,6 +1022,18 @@ export const App: React.FC = () => {
                       <Eraser className="w-3.5 h-3.5" />
                     </button>
                   )}
+
+                  {!isEditorMode && (
+                    <button
+                      type="button"
+                      onClick={handleOpenCurrentInEditor}
+                      title={t.controls.editCurrentPos}
+                      className="lg:hidden p-1.5 rounded-lg text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}
@@ -978,15 +1045,46 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Footer Micro-tip */}
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500 px-2 text-center">
+              {/* Single-Screen Mobile Bottom Action Dock (Play / Analysis / Editor) */}
+              <MobileBottomDock
+                activeTab={activeTab}
+                t={t}
+                moveHistory={moveHistory}
+                activePly={activePly}
+                isGameFinished={isGameFinished}
+                onStepToPly={setActivePly}
+                onNewGame={() => startFreshGame(STANDARD_START_FEN, playerColor, false)}
+                onUndoMove={handleUndoMove}
+                onResignOrFinishGame={handleResignOrFinishGame}
+                onLaunchPostGameReview={handleLaunchPostGameReview}
+                onSelectTab={setActiveTab}
+                isAnalyzing={isAnalyzing}
+                gameReview={activeGameReview}
+                showBestMoveArrow={showBestMoveArrow}
+                onToggleBestMoveArrow={() => setShowBestMoveArrow((v) => !v)}
+                editorTool={editorTool}
+                onChangeEditorTool={setEditorTool}
+                editorTurn={editorTurn}
+                onChangeEditorTurn={setEditorTurn}
+                editorCastling={editorCastling}
+                onChangeEditorCastling={setEditorCastling}
+                editorFen={editorFen}
+                isEditorFenPlayable={isEditorFenPlayable}
+                onApplyPreset={handleApplyPreset}
+                onApplyCustomFen={applyEditorFenString}
+                onStartFromEditorPosition={handleStartFromEditorPosition}
+                onAnalyzeFromEditorPosition={handleAnalyzeFromEditorPosition}
+              />
+
+              {/* Desktop Footer Micro-tip */}
+              <div className="hidden lg:flex items-center justify-center gap-1.5 text-[11px] text-zinc-400 dark:text-zinc-500 px-2 text-center">
                 <Info className="w-3 h-3 shrink-0" />
                 <span>{isEditorMode ? t.hints.editorTip : t.hints.arrowTip}</span>
               </div>
             </div>
           </main>
 
-          {/* Contextual Right Panel */}
+          {/* Desktop Right Panel (also full-screen on mobile for Bots & Modes tabs!) */}
           <RightPanel
             activeTab={activeTab}
             onSelectTab={setActiveTab}
@@ -1038,6 +1136,9 @@ export const App: React.FC = () => {
           />
         </div>
       )}
+
+      {/* Fixed Bottom Navigation Bar on Mobile (< lg) */}
+      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} t={t} />
     </div>
   );
 };
