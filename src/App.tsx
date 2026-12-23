@@ -1947,7 +1947,7 @@ export const App: React.FC = () => {
     : 'max-w-[min(95vw,calc(100dvh-285px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
 
   return (
-    <div className="h-[100dvh] w-full flex flex-col lg:flex-row bg-zinc-100/70 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden">
+    <div className="studio-canvas h-[100dvh] w-full flex flex-col lg:flex-row text-zinc-900 dark:text-zinc-100 overflow-hidden">
       {/* Global Incoming Challenge Toast */}
       <IncomingChallengeToast
         challenge={incomingChallenge}
@@ -2124,7 +2124,7 @@ export const App: React.FC = () => {
               <div
                 className={`${
                   isEditorMode ? 'hidden lg:flex' : 'flex'
-                } items-center justify-between px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm`}
+                } items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div
@@ -2209,7 +2209,7 @@ export const App: React.FC = () => {
               </div>
 
               {/* Bottom Player Strip */}
-              <div className="flex items-center justify-between px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800/90 shadow-sm">
+              <div className="flex items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm">
                 <div className="flex items-center gap-2 min-w-0">
                   <div
                     className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[10px] sm:text-[11px] shrink-0 ${bottomProfile.badgeClass}`}

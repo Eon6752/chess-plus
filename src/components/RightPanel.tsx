@@ -269,7 +269,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     <section
       className={`${
         isFullPageCatalogOnMobile ? 'flex flex-1' : 'hidden lg:flex'
-      } w-full lg:flex-none lg:w-[380px] xl:w-[410px] shrink-0 lg:border-l border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/75 flex-col h-full overflow-hidden`}
+      } w-full lg:flex-none lg:w-[385px] xl:w-[415px] shrink-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col h-full overflow-hidden`}
     >
       {/* ================= PLAY PANEL (Zero background lag!) ================= */}
       {activeTab === 'play' && (

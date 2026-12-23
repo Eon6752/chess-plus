@@ -72,16 +72,18 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   return (
     <>
       {/* ================= MOBILE TOP APP HEADER (< lg) ================= */}
-      <header className="flex lg:hidden items-center justify-between px-3 h-12 shrink-0 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md pt-safe z-30 relative">
+      <header className="flex lg:hidden items-center justify-between px-3 h-12 shrink-0 border-b border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 backdrop-blur-md pt-safe z-30 relative">
         <button
           type="button"
           onClick={() => onSelectTab('home')}
           className="flex items-center gap-2 focus:outline-none"
         >
-          <div className="w-7 h-7 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-bold text-xs tracking-tight shadow-sm">
+          <div className="w-7 h-7 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#0B0A10] flex items-center justify-center font-display font-bold text-[10px] tracking-tight shadow-sm">
             C+
           </div>
-          <span className="text-sm font-bold tracking-tight">{t.appName}</span>
+          <span className="font-display text-xs font-bold tracking-tight uppercase">
+            {t.appName}
+          </span>
         </button>
 
         <div className="flex items-center gap-1">
@@ -196,22 +198,22 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       </header>
 
       {/* ================= DESKTOP LEFT SIDEBAR (lg+) ================= */}
-      <aside className="hidden lg:flex lg:w-[210px] shrink-0 border-r border-zinc-200 dark:border-zinc-800/90 bg-white/90 dark:bg-zinc-900/80 backdrop-blur-md flex-col justify-between p-4 z-30">
+      <aside className="hidden lg:flex lg:w-[220px] shrink-0 border-r border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 backdrop-blur-md flex-col justify-between p-4 z-30">
         <div className="flex flex-col items-stretch gap-6 w-full">
           <button
             type="button"
             onClick={() => onSelectTab('home')}
             className="flex items-center gap-2.5 px-1 text-left focus:outline-none group"
           >
-            <div className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 flex items-center justify-center font-bold text-sm tracking-tight shadow-sm group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#0B0A10] flex items-center justify-center font-display font-bold text-xs tracking-tight shadow-sm group-hover:scale-105 transition-transform">
               C+
             </div>
             <div>
-              <div className="text-sm font-semibold tracking-tight leading-none">
+              <div className="font-display text-xs font-bold uppercase tracking-wider leading-none">
                 {t.appName}
               </div>
-              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 leading-tight">
-                {t.appTagline}
+              <div className="text-[10px] font-mono text-zinc-500 dark:text-zinc-500 mt-1 leading-tight">
+                STUDIO EDITION
               </div>
             </div>
           </button>
@@ -224,10 +226,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-full text-xs sm:text-[13px] font-medium transition-all ${
                     isActive
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+                      ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#0B0A10] font-semibold shadow-sm'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-[#EFEDFC] dark:hover:bg-white/[0.05]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -381,7 +383,7 @@ export const MobileBottomNav: React.FC<NavSharedProps> = ({
   ];
 
   return (
-    <nav className="flex lg:hidden items-center justify-around border-t border-zinc-200 dark:border-zinc-800/90 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md pb-safe shrink-0 z-30">
+    <nav className="flex lg:hidden items-center justify-around border-t border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 backdrop-blur-md pb-safe shrink-0 z-30">
       {navItems.map((item) => {
         const active = activeTab === item.id;
         return (
@@ -391,13 +393,13 @@ export const MobileBottomNav: React.FC<NavSharedProps> = ({
             onClick={() => onSelectTab(item.id)}
             className={`relative flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-medium transition ${
               active
-                ? 'text-zinc-950 dark:text-white font-semibold'
-                : 'text-zinc-500 dark:text-zinc-400'
+                ? 'text-[#5B4FE0] dark:text-[#CBB7FF] font-semibold'
+                : 'text-zinc-500 dark:text-zinc-500'
             }`}
           >
             <div
               className={`relative px-2.5 py-0.5 rounded-full transition ${
-                active ? 'bg-zinc-900/10 dark:bg-white/15' : ''
+                active ? 'bg-[#EFEDFC] dark:bg-[#CBB7FF]/15' : ''
               }`}
             >
               {item.icon}

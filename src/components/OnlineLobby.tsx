@@ -193,7 +193,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   if (!profile) {
     return (
       <div className="flex-1 h-full overflow-y-auto px-4 py-6 flex items-center justify-center">
-        <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/95 p-5 sm:p-7 shadow-lg space-y-5">
+        <div className="studio-card w-full max-w-md rounded-[28px] p-5 sm:p-7 shadow-xl space-y-5">
           {pendingInviteCode && (
             <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3.5 py-2.5 flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300">
               <span className="font-medium">
@@ -221,7 +221,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             type="button"
             disabled={submittingAuth}
             onClick={handleGuestLogin}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition disabled:opacity-50"
+            className="btn-editorial-primary w-full py-3 px-4 text-xs sm:text-sm disabled:opacity-50"
           >
             {submittingAuth ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -380,7 +380,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
         )}
 
         {/* Top Account & Match Settings Card */}
-        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-sm space-y-4">
+        <div className="studio-card rounded-[24px] p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="relative w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/30 flex items-center justify-center font-mono font-bold text-sm">
@@ -504,7 +504,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
         {/* Main 2-Column Lobby Grid: Who's Online + Invite Link Room */}
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           {/* LEFT 3 COLS: LIVE WHO IS ONLINE NOW */}
-          <div className="lg:col-span-3 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+          <div className="studio-card lg:col-span-3 rounded-[24px] p-4 sm:p-6 shadow-sm flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-emerald-500" />
@@ -617,7 +617,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
           </div>
 
           {/* RIGHT 2 COLS: INVITE LINK & ROOM CODE */}
-          <div className="lg:col-span-2 rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/90 p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4">
+          <div className="studio-card lg:col-span-2 rounded-[24px] p-4 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-indigo-500" />
@@ -686,7 +686,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                       setRoomBusy(false);
                     }
                   }}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition disabled:opacity-50"
+                  className="btn-editorial-primary w-full py-2.5 px-4 text-xs disabled:opacity-50"
                 >
                   {roomBusy ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

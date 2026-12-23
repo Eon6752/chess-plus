@@ -5,18 +5,114 @@
 @layer base {
   :root {
     color-scheme: light;
+    --bg-canvas: #ffffff;
+    --bg-subtle: #f5f4fc;
+    --bg-card: #efedfc;
+    --bg-card-hover: #e6e2fa;
+    --border-hairline: rgba(91, 79, 224, 0.14);
+    --text-primary: #111218;
+    --text-muted: #5a5d72;
   }
 
   html.dark {
     color-scheme: dark;
+    --bg-canvas: #07070a;
+    --bg-subtle: #0c0d12;
+    --bg-card: #101118;
+    --bg-card-hover: #161822;
+    --border-hairline: rgba(255, 255, 255, 0.085);
+    --text-primary: #f4f4f8;
+    --text-muted: #8b8ea3;
   }
 
   html,
   body {
-    @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-200;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    transition: background-color 220ms ease, color 220ms ease;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-tap-highlight-color: transparent;
   }
+}
+
+/* Signature Ambient Editorial Canvas */
+.studio-canvas {
+  background-color: var(--bg-canvas);
+}
+
+html.dark .studio-canvas {
+  background-image:
+    radial-gradient(60% 42% at 15% 0%, rgba(203, 183, 255, 0.09) 0%, transparent 65%),
+    radial-gradient(50% 38% at 88% 12%, rgba(217, 132, 86, 0.09) 0%, transparent 65%);
+}
+
+/* Studio Cards */
+.studio-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+}
+
+html.dark .studio-card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Primary Editorial CTA Pill (Lime on Light Theme, Copper-Glow on Dark Theme!) */
+.btn-editorial-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-150 active:scale-[0.98];
+  background-color: #d2f66a;
+  color: #111218;
+  box-shadow: 0 2px 14px rgba(177, 224, 52, 0.25);
+}
+
+.btn-editorial-primary:hover {
+  background-color: #c5ee50;
+}
+
+html.dark .btn-editorial-primary {
+  background: linear-gradient(135deg, #de8b5c 0%, #c86d3e 100%);
+  color: #0b0a0d;
+  box-shadow: 0 4px 20px rgba(217, 132, 86, 0.28);
+}
+
+html.dark .btn-editorial-primary:hover {
+  filter: brightness(1.08);
+}
+
+/* Secondary Editorial Pill */
+.btn-editorial-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full font-medium transition-all duration-150;
+  background-color: #efedfc;
+  color: #171822;
+  border: 1px solid rgba(91, 79, 224, 0.16);
+}
+
+.btn-editorial-secondary:hover {
+  background-color: #e4e0fa;
+}
+
+html.dark .btn-editorial-secondary {
+  background-color: rgba(255, 255, 255, 0.045);
+  color: #ececf4;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+html.dark .btn-editorial-secondary:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Subtle Hero Gradient for Light & Dark */
+.hero-editorial {
+  background: linear-gradient(135deg, #5648d9 0%, #6d5ee8 52%, #8e82f6 100%);
+  color: #ffffff;
+}
+
+html.dark .hero-editorial {
+  background:
+    radial-gradient(65% 85% at 80% 25%, rgba(217, 132, 86, 0.19) 0%, transparent 65%),
+    radial-gradient(55% 75% at 18% 85%, rgba(203, 183, 255, 0.14) 0%, transparent 65%),
+    #0c0d13;
+  border: 1px solid rgba(255, 255, 255, 0.085);
 }
 
 .pb-safe {
@@ -36,7 +132,6 @@
   scrollbar-width: none;
 }
 
-/* Clean minimalist scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -47,11 +142,11 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-zinc-300 dark:bg-zinc-800 rounded-full;
+  @apply bg-indigo-200 dark:bg-white/10 rounded-full;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-zinc-400 dark:bg-zinc-700;
+  @apply bg-indigo-300 dark:bg-white/20;
 }
 
 @keyframes pieceSlide {
