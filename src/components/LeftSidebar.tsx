@@ -23,7 +23,8 @@ import {
   PREMIUM_BOARD_THEMES,
 } from '../constants/boardThemes';
 import { TranslationDict } from '../i18n/translations';
-import { BoardThemeId, Language, ThemeMode, WorkspaceTab } from '../types/chess';
+import { AvatarId, BoardThemeId, Language, ThemeMode, WorkspaceTab } from '../types/chess';
+import { UserAvatar } from './UserAvatar';
 
 interface NavSharedProps {
   activeTab: WorkspaceTab;
@@ -32,6 +33,7 @@ interface NavSharedProps {
   onlineCount?: number;
   hasIncomingChallenge?: boolean;
   username?: string | null;
+  avatarId?: AvatarId | null;
   chessiks?: number | null;
 }
 
@@ -63,6 +65,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onlineCount = 0,
   hasIncomingChallenge = false,
   username = null,
+  avatarId = null,
   chessiks = null,
 }) => {
   const [showPaletteMenu, setShowPaletteMenu] = useState(false);
@@ -135,7 +138,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             onClick={() => onSelectTab('online')}
             className="flex items-center gap-1.5 px-2 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 text-xs font-semibold text-zinc-700 dark:text-zinc-200 max-w-[145px]"
           >
-            <User className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            {username ? (
+              <UserAvatar avatarId={avatarId} username={username} size="xs" />
+            ) : (
+              <User className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            )}
             <span className="truncate">{username || t.nav.online}</span>
             {chessiks !== null && (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084] shrink-0">
@@ -296,10 +303,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <button
               type="button"
               onClick={() => onSelectTab('online')}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/15 transition"
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/15 transition"
             >
               <span className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <UserAvatar avatarId={avatarId} username={username} size="sm" />
                 <span className="truncate">{username}</span>
               </span>
               {chessiks !== null && (

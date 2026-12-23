@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import {
+  AvatarId,
   ChallengeRow,
   ColorPreference,
   GameModeId,
@@ -34,7 +35,7 @@ export function nickToSyntheticEmail(username: string): string {
 export async function fetchUserProfile(userId: string): Promise<UserProfile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, elo, chessiks, is_guest, games_played, games_won')
+    .select('id, username, elo, chessiks, avatar_id, is_guest, games_played, games_won')
     .eq('id', userId)
     .maybeSingle();
 
@@ -42,7 +43,24 @@ export async function fetchUserProfile(userId: string): Promise<UserProfile | nu
   return {
     ...(data as UserProfile),
     chessiks: typeof data.chessiks === 'number' ? data.chessiks : 0,
+    avatar_id: (data.avatar_id as AvatarId) || 'piece-knight',
   };
+}
+
+export async function updateUserAvatar(
+  userId: string,
+  avatarId: AvatarId
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_id: avatarId })
+    .eq('id', userId);
+
+  if (error) {
+    console.warn('[Avatar] Failed to save avatar:', error.message);
+    return false;
+  }
+  return true;
 }
 
 export async function awardBotWinChessiks(

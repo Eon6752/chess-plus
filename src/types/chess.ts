@@ -7,6 +7,17 @@ export type BoardThemeId =
   | 'stone'
   | 'obsidian-gold'
   | 'cyber-lavender';
+export type AvatarId =
+  | 'initials'
+  | 'piece-knight'
+  | 'piece-queen'
+  | 'piece-king'
+  | 'piece-rook'
+  | 'piece-bishop'
+  | 'piece-pawn'
+  | 'piece-gold-king'
+  | 'piece-cyber-queen';
+
 export type WorkspaceTab =
   | 'home'
   | 'online'
@@ -127,6 +138,7 @@ export interface UserProfile {
   username: string;
   elo: number;
   chessiks: number;
+  avatar_id: AvatarId;
   is_guest: boolean;
   games_played: number;
   games_won: number;
@@ -136,6 +148,7 @@ export interface OnlinePresenceUser {
   userId: string;
   username: string;
   elo: number;
+  avatarId?: AvatarId;
   isGuest: boolean;
   status: 'available' | 'playing';
   joinedAt: number;

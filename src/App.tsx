@@ -12,6 +12,12 @@ import { ModeRulesModal } from './components/ModeRulesModal';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import { PersonalizationHub } from './components/PersonalizationHub';
 import { RightPanel } from './components/RightPanel';
+import {
+  AVATAR_CATALOG,
+  avatarToItemId,
+  DEFAULT_AVATAR_ID,
+  isPremiumAvatar,
+} from './constants/avatars';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
 import {
   BOARD_THEMES,
@@ -20,6 +26,7 @@ import {
 } from './constants/boardThemes';
 import { translations } from './i18n/translations';
 import {
+  AvatarId,
   BoardArrow,
   BoardPiece,
   BoardThemeId,
@@ -67,6 +74,7 @@ import {
   signOutAccount,
   supabase,
   updateChallengeStatus,
+  updateUserAvatar,
 } from './utils/supabaseClient';
 import {
   checkKingOfTheHillWinner,
@@ -215,6 +223,11 @@ export const App: React.FC = () => {
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => {
     const saved = localStorage.getItem('chessplus_board_theme') as BoardThemeId;
     return saved && saved in BOARD_THEMES ? saved : 'slate';
+  });
+
+  const [avatarId, setAvatarId] = useState<AvatarId>(() => {
+    const saved = localStorage.getItem('chessplus_avatar_id') as AvatarId;
+    return AVATAR_CATALOG.some((a) => a.id === saved) ? saved : DEFAULT_AVATAR_ID;
   });
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -399,14 +412,21 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Load unlocked personalization items for signed-in user
+  // Load unlocked personalization items & sync avatar for signed-in user
   useEffect(() => {
     if (!profile?.id) {
       setUnlockedItems([]);
       if (!authLoading && isPremiumBoardTheme(boardTheme)) {
         setBoardTheme('slate');
       }
+      if (!authLoading && isPremiumAvatar(avatarId)) {
+        setAvatarId(DEFAULT_AVATAR_ID);
+      }
       return;
+    }
+    if (profile.avatar_id && AVATAR_CATALOG.some((a) => a.id === profile.avatar_id)) {
+      setAvatarId(profile.avatar_id);
+      localStorage.setItem('chessplus_avatar_id', profile.avatar_id);
     }
     let cancelled = false;
     fetchUnlockedItems(profile.id).then((items) => {
@@ -422,7 +442,19 @@ export const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [profile?.id, authLoading]);
+  }, [profile?.id, profile?.avatar_id, authLoading]);
+
+  const handleSelectAvatar = useCallback(
+    (id: AvatarId) => {
+      setAvatarId(id);
+      localStorage.setItem('chessplus_avatar_id', id);
+      if (profile?.id) {
+        setProfile((prev) => (prev ? { ...prev, avatar_id: id } : prev));
+        updateUserAvatar(profile.id, id);
+      }
+    },
+    [profile?.id]
+  );
 
   const handlePurchaseBoardTheme = useCallback(async (id: BoardThemeId) => {
     const itemId = boardThemeToItemId(id);
@@ -435,6 +467,25 @@ export const App: React.FC = () => {
     );
     setBoardTheme(id);
   }, []);
+
+  const handlePurchaseAvatar = useCallback(
+    async (id: AvatarId) => {
+      const itemId = avatarToItemId(id);
+      const res = await purchasePersonalizationItem(itemId);
+      setProfile((prev) =>
+        prev ? { ...prev, chessiks: res.newBalance, avatar_id: id } : prev
+      );
+      setUnlockedItems((prev) =>
+        prev.includes(res.itemId) ? prev : [...prev, res.itemId]
+      );
+      setAvatarId(id);
+      localStorage.setItem('chessplus_avatar_id', id);
+      if (profile?.id) {
+        updateUserAvatar(profile.id, id);
+      }
+    },
+    [profile?.id]
+  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -637,6 +688,7 @@ export const App: React.FC = () => {
             userId: profile.id,
             username: profile.username,
             elo: profile.elo,
+            avatarId: profile.avatar_id,
             isGuest: profile.is_guest,
             status: 'available',
             joinedAt: Date.now(),
@@ -648,7 +700,7 @@ export const App: React.FC = () => {
       supabase.removeChannel(channel);
       lobbyChannelRef.current = null;
     };
-  }, [profile?.id, profile?.username, profile?.elo, profile?.is_guest, enterOnlineMatch]);
+  }, [profile?.id, profile?.username, profile?.elo, profile?.avatar_id, profile?.is_guest, enterOnlineMatch]);
 
   useEffect(() => {
     if (!profile || !lobbyChannelRef.current) return;
@@ -658,6 +710,7 @@ export const App: React.FC = () => {
         userId: profile.id,
         username: profile.username,
         elo: profile.elo,
+        avatarId: profile.avatar_id,
         isGuest: profile.is_guest,
         status: isPlayingNow ? 'playing' : 'available',
         joinedAt: Date.now(),
@@ -2176,6 +2229,7 @@ export const App: React.FC = () => {
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}
         username={profile?.username || null}
+        avatarId={avatarId}
         chessiks={profile ? profile.chessiks : null}
       />
 
@@ -2234,8 +2288,11 @@ export const App: React.FC = () => {
           onSelectTheme={setTheme}
           boardTheme={boardTheme}
           onSelectBoardTheme={setBoardTheme}
+          avatarId={avatarId}
+          onSelectAvatar={handleSelectAvatar}
           unlockedItems={unlockedItems}
           onPurchaseBoardTheme={handlePurchaseBoardTheme}
+          onPurchaseAvatar={handlePurchaseAvatar}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((v) => !v)}
           onToggleLanguage={() => setLanguage((prev) => (prev === 'ru' ? 'en' : 'ru'))}

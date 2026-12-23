@@ -16,6 +16,10 @@ import {
   Wand2,
 } from 'lucide-react';
 import {
+  AVATAR_CATALOG,
+  avatarToItemId,
+} from '../constants/avatars';
+import {
   BOARD_THEMES,
   boardThemeToItemId,
   FREE_BOARD_THEMES,
@@ -23,6 +27,7 @@ import {
 } from '../constants/boardThemes';
 import { TranslationDict } from '../i18n/translations';
 import {
+  AvatarId,
   BoardThemeId,
   Language,
   ThemeMode,
@@ -30,6 +35,7 @@ import {
   WorkspaceTab,
 } from '../types/chess';
 import { PieceSvg } from './ChessPieces';
+import { UserAvatar } from './UserAvatar';
 
 interface PersonalizationHubProps {
   language: Language;
@@ -37,8 +43,11 @@ interface PersonalizationHubProps {
   onSelectTheme: (mode: ThemeMode) => void;
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
+  avatarId: AvatarId;
+  onSelectAvatar: (id: AvatarId) => void;
   unlockedItems: string[];
   onPurchaseBoardTheme: (id: BoardThemeId) => Promise<void>;
+  onPurchaseAvatar: (id: AvatarId) => Promise<void>;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onToggleLanguage: () => void;
@@ -60,8 +69,11 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   onSelectTheme,
   boardTheme,
   onSelectBoardTheme,
+  avatarId,
+  onSelectAvatar,
   unlockedItems,
   onPurchaseBoardTheme,
+  onPurchaseAvatar,
   soundEnabled,
   onToggleSound,
   onToggleLanguage,
@@ -69,14 +81,26 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   t,
   onNavigate,
 }) => {
-  const [buyingId, setBuyingId] = useState<BoardThemeId | null>(null);
+  const [buyingId, setBuyingId] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
 
-  const handleBuy = async (id: BoardThemeId) => {
+  const handleBuyBoard = async (id: BoardThemeId) => {
     setBuyError(null);
-    setBuyingId(id);
+    setBuyingId(`board:${id}`);
     try {
       await onPurchaseBoardTheme(id);
+    } catch {
+      setBuyError(t.personalize.purchaseError);
+    } finally {
+      setBuyingId(null);
+    }
+  };
+
+  const handleBuyAvatar = async (id: AvatarId) => {
+    setBuyError(null);
+    setBuyingId(`avatar:${id}`);
+    try {
+      await onPurchaseAvatar(id);
     } catch {
       setBuyError(t.personalize.purchaseError);
     } finally {
@@ -242,7 +266,7 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
               const itemId = boardThemeToItemId(id);
               const isOwned = unlockedItems.includes(itemId);
               const active = isOwned && boardTheme === id;
-              const isBuying = buyingId === id;
+              const isBuying = buyingId === `board:${id}`;
               const canAfford = Boolean(profile && profile.chessiks >= price);
               const missingAmount = profile ? Math.max(0, price - profile.chessiks) : price;
 
@@ -317,7 +341,7 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
                       <button
                         type="button"
                         disabled={Boolean(buyingId)}
-                        onClick={() => handleBuy(id)}
+                        onClick={() => handleBuyBoard(id)}
                         className="btn-editorial-primary inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold disabled:opacity-60 transition"
                       >
                         {isBuying ? (
@@ -350,12 +374,150 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
           </div>
         </section>
 
-        {/* ================= SECTION 2: INTERFACE THEME & AUDIO ================= */}
+        {/* ================= SECTION 2: PROFILE AVATARS ================= */}
+        <section className="studio-card rounded-[24px] p-5 sm:p-6 space-y-4">
+          <div className="flex items-end justify-between gap-3 flex-wrap">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
+                02 • AVATARS
+              </span>
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+                {t.personalize.avatarsTitle}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {t.personalize.avatarsSubtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+            {AVATAR_CATALOG.map((av) => {
+              const isPremium = Boolean(av.price && av.price > 0);
+              const itemId = avatarToItemId(av.id);
+              const isOwned = !isPremium || unlockedItems.includes(itemId);
+              const active = isOwned && avatarId === av.id;
+              const isBuying = buyingId === itemId;
+              const price = av.price || 0;
+              const canAfford = Boolean(profile && profile.chessiks >= price);
+              const missingAmount = profile ? Math.max(0, price - profile.chessiks) : price;
+
+              if (isOwned) {
+                return (
+                  <button
+                    key={av.id}
+                    type="button"
+                    onClick={() => onSelectAvatar(av.id)}
+                    className={`group text-left rounded-2xl p-3.5 border transition flex flex-col items-center text-center gap-2.5 ${
+                      active
+                        ? 'bg-[#EFEDFC] dark:bg-[#CBB7FF]/[0.09] border-[#5B4FE0] dark:border-[#CBB7FF]/60 shadow-sm'
+                        : 'bg-white/85 dark:bg-black/30 border-indigo-500/12 dark:border-white/[0.07] hover:border-[#5B4FE0]/50 dark:hover:border-white/[0.18]'
+                    }`}
+                  >
+                    <div className="relative">
+                      <UserAvatar
+                        avatarId={av.id}
+                        username={profile?.username || 'C+'}
+                        size="lg"
+                      />
+                      {active && (
+                        <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#07070A] flex items-center justify-center shadow">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 min-w-0 w-full">
+                      <div className="text-xs font-semibold truncate">
+                        {av.name[language]}
+                      </div>
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase ${
+                          active
+                            ? 'bg-[#D2F66A] text-[#111218] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                            : isPremium
+                            ? 'bg-[#5B4FE0]/12 text-[#5B4FE0] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]'
+                            : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {active
+                          ? t.personalize.equippedBadge
+                          : isPremium
+                          ? t.personalize.ownedBadge
+                          : t.personalize.freeBadge}
+                      </span>
+                    </div>
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={av.id}
+                  className="rounded-2xl p-3.5 border border-indigo-500/20 dark:border-white/[0.1] bg-white/85 dark:bg-black/35 flex flex-col items-center text-center gap-2.5"
+                >
+                  <div className="relative">
+                    <UserAvatar
+                      avatarId={av.id}
+                      username={profile?.username || 'C+'}
+                      size="lg"
+                    />
+                    <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center">
+                      <Lock className="w-2.5 h-2.5" />
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 min-w-0 w-full">
+                    <div className="text-xs font-semibold truncate">
+                      {av.name[language]}
+                    </div>
+
+                    {!profile ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('online')}
+                        className="w-full px-2 py-1 rounded-full text-[10px] font-semibold bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.08] dark:text-[#CBB7FF] transition"
+                      >
+                        {price} {t.chessiks.short}
+                      </button>
+                    ) : canAfford ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(buyingId)}
+                        onClick={() => handleBuyAvatar(av.id)}
+                        className="btn-editorial-primary w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold disabled:opacity-60 transition"
+                      >
+                        {isBuying ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <>
+                            <Coins className="w-2.5 h-2.5" />
+                            <span>
+                              {t.personalize.buyBtn} • {price}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">
+                        {t.personalize.needMorePrefix}{' '}
+                        <span className="font-mono font-bold text-zinc-700 dark:text-zinc-200">
+                          {missingAmount}
+                        </span>{' '}
+                        {t.chessiks.short}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ================= SECTION 3: INTERFACE THEME & AUDIO ================= */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div className="studio-card lg:col-span-7 rounded-[24px] p-5 sm:p-6 space-y-4">
             <div>
               <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
-                02 • INTERFACE
+                03 • INTERFACE
               </span>
               <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
                 {t.personalize.uiTitle}
@@ -464,11 +626,11 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
           </div>
         </section>
 
-        {/* ================= SECTION 3: MODULAR UPCOMING SLOTS ================= */}
+        {/* ================= SECTION 4: MODULAR UPCOMING SLOTS ================= */}
         <section className="studio-card rounded-[24px] p-5 sm:p-6 space-y-4">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
-              03 • ROADMAP SLOTS
+              04 • ROADMAP SLOTS
             </span>
             <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
               {t.personalize.upcomingTitle}

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
+import { UserAvatar } from './UserAvatar';
 import {
   ChallengeRow,
   ColorPreference,
@@ -387,10 +388,20 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
         <div className="studio-card rounded-[24px] p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="relative w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/30 flex items-center justify-center font-mono font-bold text-sm">
-                {profile.username.slice(0, 2).toUpperCase()}
+              <button
+                type="button"
+                onClick={() => onNavigate('personalize')}
+                title={t.personalize.avatarsTitle}
+                className="relative group focus:outline-none"
+              >
+                <UserAvatar
+                  avatarId={profile.avatar_id}
+                  username={profile.username}
+                  size="lg"
+                  className="group-hover:scale-105 transition-transform"
+                />
                 <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
-              </div>
+              </button>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm sm:text-base font-bold">
@@ -577,8 +588,12 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                       className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50 p-3 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="relative w-9 h-9 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 flex items-center justify-center font-mono font-bold text-xs shrink-0">
-                          {user.username.slice(0, 2).toUpperCase()}
+                        <div className="relative shrink-0">
+                          <UserAvatar
+                            avatarId={user.avatarId}
+                            username={user.username}
+                            size="md"
+                          />
                           <span
                             className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-zinc-950 ${
                               user.status === 'playing'
