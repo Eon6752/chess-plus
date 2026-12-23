@@ -3,12 +3,14 @@ import {
   BarChart3,
   Bot,
   Compass,
+  Globe,
   Home,
   Moon,
   Palette,
   SlidersHorizontal,
   Sun,
   Swords,
+  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -20,6 +22,9 @@ interface NavSharedProps {
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   t: TranslationDict;
+  onlineCount?: number;
+  hasIncomingChallenge?: boolean;
+  username?: string | null;
 }
 
 interface LeftSidebarProps extends NavSharedProps {
@@ -45,12 +50,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   boardTheme,
   onSelectBoardTheme,
   t,
+  onlineCount = 0,
+  hasIncomingChallenge = false,
+  username = null,
 }) => {
   const [showPaletteMenu, setShowPaletteMenu] = useState(false);
   const [showMobilePalette, setShowMobilePalette] = useState(false);
 
   const navItems: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: t.nav.home, icon: <Home className="w-4 h-4" /> },
+    { id: 'online', label: t.nav.online, icon: <Globe className="w-4 h-4" /> },
     { id: 'play', label: t.nav.play, icon: <Swords className="w-4 h-4" /> },
     { id: 'analysis', label: t.nav.analysis, icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'editor', label: t.nav.editor, icon: <SlidersHorizontal className="w-4 h-4" /> },
@@ -76,6 +85,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </button>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onSelectTab('online')}
+            className="flex items-center gap-1 px-2 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 text-xs font-semibold text-zinc-700 dark:text-zinc-200 max-w-[110px]"
+          >
+            <User className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span className="truncate">{username || t.nav.online}</span>
+          </button>
+
           {/* Board Theme Swatch Picker */}
           <div className="relative">
             <button
@@ -193,14 +211,29 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                  className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                     isActive
                       ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
                   }`}
                 >
-                  {item.icon}
-                  <span>{item.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'online' && (onlineCount > 0 || hasIncomingChallenge) && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                        hasIncomingChallenge
+                          ? 'bg-rose-500 text-white animate-pulse'
+                          : isActive
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {onlineCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -208,6 +241,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
 
         <div className="flex flex-col gap-2 pt-4 border-t border-zinc-200 dark:border-zinc-800/80 relative">
+          {username && (
+            <button
+              type="button"
+              onClick={() => onSelectTab('online')}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/15 transition"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="truncate">{username}</span>
+            </button>
+          )}
           <div className="relative">
             <button
               type="button"
@@ -312,14 +355,16 @@ export const MobileBottomNav: React.FC<NavSharedProps> = ({
   activeTab,
   onSelectTab,
   t,
+  onlineCount = 0,
+  hasIncomingChallenge = false,
 }) => {
   const navItems: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: t.nav.home, icon: <Home className="w-4 h-4" /> },
+    { id: 'online', label: t.nav.online, icon: <Globe className="w-4 h-4" /> },
     { id: 'play', label: t.nav.play, icon: <Swords className="w-4 h-4" /> },
     { id: 'analysis', label: t.nav.analysis, icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'editor', label: t.nav.editor, icon: <SlidersHorizontal className="w-4 h-4" /> },
     { id: 'bots', label: t.nav.bots, icon: <Bot className="w-4 h-4" /> },
-    { id: 'modes', label: t.nav.modes, icon: <Compass className="w-4 h-4" /> },
   ];
 
   return (
@@ -331,20 +376,27 @@ export const MobileBottomNav: React.FC<NavSharedProps> = ({
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-medium transition ${
+            className={`relative flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-medium transition ${
               active
                 ? 'text-zinc-950 dark:text-white font-semibold'
                 : 'text-zinc-500 dark:text-zinc-400'
             }`}
           >
             <div
-              className={`px-2.5 py-0.5 rounded-full transition ${
+              className={`relative px-2.5 py-0.5 rounded-full transition ${
                 active ? 'bg-zinc-900/10 dark:bg-white/15' : ''
               }`}
             >
               {item.icon}
+              {item.id === 'online' && (onlineCount > 0 || hasIncomingChallenge) && (
+                <span
+                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ${
+                    hasIncomingChallenge ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'
+                  }`}
+                />
+              )}
             </div>
-            <span className="truncate max-w-[56px]">{item.label}</span>
+            <span className="truncate max-w-[54px]">{item.label}</span>
           </button>
         );
       })}

@@ -11,6 +11,7 @@ import {
   Copy,
   Eraser,
   Flag,
+  Globe,
   Hand,
   Loader2,
   Navigation,
@@ -51,6 +52,7 @@ interface MobileTopRibbonProps {
   activeTab: WorkspaceTab;
   language: Language;
   t: TranslationDict;
+  isOnlineMatch?: boolean;
   moveHistory: string[];
   activePly: number;
   onStepToPly: (ply: number) => void;
@@ -67,6 +69,7 @@ interface MobileTopRibbonProps {
 export const MobileTopRibbon: React.FC<MobileTopRibbonProps> = ({
   activeTab,
   t,
+  isOnlineMatch = false,
   moveHistory,
   activePly,
   onStepToPly,
@@ -157,7 +160,7 @@ export const MobileTopRibbon: React.FC<MobileTopRibbonProps> = ({
         className="w-full h-8 rounded-xl bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800/90 px-2 flex items-center gap-1 overflow-x-auto no-scrollbar"
       >
         {moveHistory.length === 0 ? (
-          activeTab === 'play' && selectedBot.styleTag !== 'human' ? (
+          activeTab === 'play' && !isOnlineMatch && selectedBot.styleTag !== 'human' ? (
             <div className="w-full flex items-center justify-between text-[11px]">
               <span className="text-zinc-400">{t.controls.playAs}:</span>
               <div className="flex items-center gap-1">
@@ -234,6 +237,8 @@ export const MobileTopRibbon: React.FC<MobileTopRibbonProps> = ({
 interface MobileBottomDockProps {
   activeTab: WorkspaceTab;
   t: TranslationDict;
+  isOnlineMatch?: boolean;
+  onLeaveOnlineMatch?: () => void;
   moveHistory: string[];
   activePly: number;
   isGameFinished: boolean;
@@ -262,12 +267,15 @@ interface MobileBottomDockProps {
   onApplyPreset: (preset: 'standard' | 'kings' | 'empty') => void;
   onApplyCustomFen: (fen: string) => boolean;
   onStartFromEditorPosition: () => void;
+  onPlayOnlineFromEditorPosition: () => void;
   onAnalyzeFromEditorPosition: () => void;
 }
 
 export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
   activeTab,
   t,
+  isOnlineMatch = false,
+  onLeaveOnlineMatch,
   moveHistory,
   activePly,
   isGameFinished,
@@ -291,6 +299,7 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
   onApplyPreset,
   onApplyCustomFen,
   onStartFromEditorPosition,
+  onPlayOnlineFromEditorPosition,
   onAnalyzeFromEditorPosition,
 }) => {
   const [showReviewSheet, setShowReviewSheet] = useState(false);
@@ -306,14 +315,25 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
   if (activeTab === 'play') {
     return (
       <div className="w-full flex lg:hidden items-center gap-1.5 pt-0.5">
-        <button
-          type="button"
-          onClick={onNewGame}
-          className="h-10 px-3 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 flex items-center justify-center gap-1.5 shrink-0 shadow-sm"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>{t.controls.newGame}</span>
-        </button>
+        {isOnlineMatch ? (
+          <button
+            type="button"
+            onClick={onLeaveOnlineMatch}
+            className="h-10 px-3 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 flex items-center justify-center gap-1.5 shrink-0 shadow-sm"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>{t.nav.online}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onNewGame}
+            className="h-10 px-3 rounded-xl text-xs font-semibold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 flex items-center justify-center gap-1.5 shrink-0 shadow-sm"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{t.controls.newGame}</span>
+          </button>
+        )}
 
         <div className="flex items-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shrink-0">
           <button
@@ -334,16 +354,18 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onUndoMove}
-          disabled={moveHistory.length === 0 || isGameFinished}
-          className="h-10 px-2.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-center gap-1 disabled:opacity-35"
-        >
-          <Undo2 className="w-3.5 h-3.5" />
-        </button>
+        {!isOnlineMatch && (
+          <button
+            type="button"
+            onClick={onUndoMove}
+            disabled={moveHistory.length === 0 || isGameFinished}
+            className="h-10 px-2.5 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-center gap-1 disabled:opacity-35"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+        )}
 
-        {moveHistory.length > 0 && !isGameFinished && (
+        {(moveHistory.length > 0 || isOnlineMatch) && !isGameFinished && (
           <button
             type="button"
             onClick={onResignOrFinishGame}
@@ -592,6 +614,16 @@ export const MobileBottomDock: React.FC<MobileBottomDockProps> = ({
             >
               <Settings2 className="w-3.5 h-3.5" />
               <span>FEN</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!isEditorFenPlayable}
+              onClick={onPlayOnlineFromEditorPosition}
+              className="h-9 px-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white disabled:opacity-35 flex items-center justify-center"
+              title={t.editorPanel.playOnlineFromPos}
+            >
+              <Globe className="w-3.5 h-3.5" />
             </button>
 
             <button

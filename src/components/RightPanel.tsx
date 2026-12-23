@@ -14,6 +14,7 @@ import {
   Eraser,
   Flag,
   Flame,
+  Globe,
   Hand,
   Layers,
   Loader2,
@@ -48,6 +49,11 @@ interface RightPanelProps {
   onSelectTab: (tab: WorkspaceTab) => void;
   language: Language;
   t: TranslationDict;
+
+  // Online Match state (when playing live vs human across devices)
+  isOnlineMatch?: boolean;
+  onlineOpponentName?: string | null;
+  onLeaveOnlineMatch?: () => void;
 
   // Play & Move Stepping props
   selectedBot: BotProfile;
@@ -88,6 +94,7 @@ interface RightPanelProps {
   onApplyPreset: (preset: 'standard' | 'kings' | 'empty') => void;
   onApplyCustomFen: (fen: string) => boolean;
   onStartFromEditorPosition: () => void;
+  onPlayOnlineFromEditorPosition: () => void;
   onAnalyzeFromEditorPosition: () => void;
 
   // Modes tab props
@@ -127,6 +134,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onSelectTab,
   language,
   t,
+  isOnlineMatch = false,
+  onlineOpponentName = null,
+  onLeaveOnlineMatch,
   selectedBot,
   onSelectBot,
   playerColor,
@@ -161,6 +171,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onApplyPreset,
   onApplyCustomFen,
   onStartFromEditorPosition,
+  onPlayOnlineFromEditorPosition,
   onAnalyzeFromEditorPosition,
   selectedModeId,
   onSelectMode,
@@ -259,74 +270,108 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       {/* ================= PLAY PANEL (Zero background lag!) ================= */}
       {activeTab === 'play' && (
         <div className="flex flex-col h-full p-4 gap-3.5 overflow-hidden">
-          {/* Opponent Card */}
+          {/* Opponent Card (Live Online Player OR Bot) */}
           <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900 p-3 shrink-0">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                {t.playPanel.opponent}
+                {isOnlineMatch ? t.online.onlineMatchBadge : t.playPanel.opponent}
               </span>
-              <button
-                type="button"
-                onClick={() => onSelectTab('bots')}
-                className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-              >
-                {t.playPanel.changeBot}
-              </button>
+              {isOnlineMatch ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('online')}
+                  className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                >
+                  {t.nav.online}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('bots')}
+                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  {t.playPanel.changeBot}
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${selectedBot.accentClass}`}
-              >
-                {selectedBot.avatarText}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold truncate">
-                    {selectedBot.name[language]}
-                  </span>
-                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-                    {selectedBot.elo}
-                  </span>
+            {isOnlineMatch ? (
+              <div className="flex items-center gap-3">
+                <div className="relative w-9 h-9 rounded-xl ring-1 ring-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-mono font-bold text-xs shrink-0">
+                  {(onlineOpponentName || 'OP').slice(0, 2).toUpperCase()}
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
                 </div>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                  {selectedBot.subtitle[language]}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold truncate">
+                      {onlineOpponentName || 'Online Player'}
+                    </span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                      LIVE
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    {t.online.subtitle}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${selectedBot.accentClass}`}
+                  >
+                    {selectedBot.avatarText}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold truncate">
+                        {selectedBot.name[language]}
+                      </span>
+                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                        {selectedBot.elo}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                      {selectedBot.subtitle[language]}
+                    </p>
+                  </div>
+                </div>
 
-            {selectedBot.styleTag !== 'human' && (
-              <div className="mt-2.5 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {t.controls.playAs}:
-                </span>
-                <div className="inline-flex rounded-lg p-0.5 bg-zinc-200/70 dark:bg-zinc-800">
-                  {(['w', 'b'] as PieceColor[]).map((col) => {
-                    const active = playerColor === col;
-                    return (
-                      <button
-                        key={col}
-                        type="button"
-                        onClick={() => onChangePlayerColor(col)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
-                          active
-                            ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-sm'
-                            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
-                        }`}
-                      >
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full border ${
-                            col === 'w'
-                              ? 'bg-white border-zinc-400'
-                              : 'bg-zinc-900 border-zinc-600'
-                          }`}
-                        />
-                        {col === 'w' ? t.controls.white : t.controls.black}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                {selectedBot.styleTag !== 'human' && (
+                  <div className="mt-2.5 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {t.controls.playAs}:
+                    </span>
+                    <div className="inline-flex rounded-lg p-0.5 bg-zinc-200/70 dark:bg-zinc-800">
+                      {(['w', 'b'] as PieceColor[]).map((col) => {
+                        const active = playerColor === col;
+                        return (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => onChangePlayerColor(col)}
+                            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                              active
+                                ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                            }`}
+                          >
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full border ${
+                                col === 'w'
+                                  ? 'bg-white border-zinc-400'
+                                  : 'bg-zinc-900 border-zinc-600'
+                              }`}
+                            />
+                            {col === 'w' ? t.controls.white : t.controls.black}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -409,36 +454,59 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </button>
             )}
 
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={onNewGame}
-                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
-              >
-                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t.controls.newGame}</span>
-              </button>
+            {isOnlineMatch ? (
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onLeaveOnlineMatch}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
+                >
+                  <Globe className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.postGame.backToLobbyBtn}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={onUndoMove}
-                disabled={moveHistory.length === 0 || isGameFinished}
-                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none transition"
-              >
-                <Undo2 className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t.controls.undoMove}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={onResignOrFinishGame}
+                  disabled={isGameFinished}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30 disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.controls.resignGame}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={onNewGame}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.controls.newGame}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={onResignOrFinishGame}
-                disabled={moveHistory.length === 0 || isGameFinished}
-                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30 disabled:opacity-40 disabled:pointer-events-none transition"
-              >
-                <Flag className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t.controls.resignGame}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={onUndoMove}
+                  disabled={moveHistory.length === 0 || isGameFinished}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.controls.undoMove}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onResignOrFinishGame}
+                  disabled={moveHistory.length === 0 || isGameFinished}
+                  className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium border border-zinc-200 dark:border-zinc-800 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/30 disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{t.controls.resignGame}</span>
+                </button>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-1.5">
               <button
@@ -1046,6 +1114,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   : t.editorPanel.invalidPositionHint}
               </span>
             </div>
+
+            <button
+              type="button"
+              disabled={!isEditorFenPlayable}
+              onClick={onPlayOnlineFromEditorPosition}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-40 disabled:pointer-events-none transition"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span className="truncate">{t.editorPanel.playOnlineFromPos}</span>
+            </button>
 
             <div className="grid grid-cols-2 gap-2">
               <button

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Move } from 'chess.js';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { ArrowLeftRight, Eraser, Info, SlidersHorizontal } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
@@ -7,6 +8,7 @@ import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
+import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import { RightPanel } from './components/RightPanel';
 import { BOT_PROFILES } from './constants/catalog';
 import { translations } from './i18n/translations';
@@ -14,14 +16,20 @@ import {
   BoardArrow,
   BoardPiece,
   BoardThemeId,
+  ChallengeRow,
+  ColorPreference,
   EditorTool,
   GameReviewSummary,
   HighlightedSquare,
   Language,
   LiveEvalResult,
+  OnlineGameRow,
+  OnlinePresenceUser,
   PieceColor,
   PieceRole,
+  SerializedMove,
   ThemeMode,
+  UserProfile,
   WorkspaceTab,
 } from './types/chess';
 import {
@@ -36,6 +44,19 @@ import {
 } from './utils/fenEditor';
 import { soundEngine } from './utils/sound';
 import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
+import {
+  acceptChallengeAndCreateGame,
+  createInviteRoom,
+  fetchOnlineGameById,
+  fetchUserProfile,
+  joinInviteRoomByCode,
+  persistOnlineMove,
+  resignOnlineGame,
+  sendChallenge,
+  signOutAccount,
+  supabase,
+  updateChallengeStatus,
+} from './utils/supabaseClient';
 import type { WorkerRequest, WorkerResponse } from './workers/analysis.worker';
 
 const STOCKFISH_BOT_CONFIG: Record<
@@ -126,13 +147,40 @@ export const App: React.FC = () => {
     return localStorage.getItem('chessplus_sound') !== 'off';
   });
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('home');
+  // Detect ?room=CODE invite URL parameter on initial load
+  const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('room');
+    return code ? code.trim().toUpperCase() : null;
+  });
+
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('room') ? 'online' : 'home';
+  });
+
   const [selectedBotId, setSelectedBotId] = useState<string>('tactical-club');
   const [selectedModeId, setSelectedModeId] = useState<string>('standard');
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
 
+  // ================= AUTH & ONLINE MULTIPLAYER STATE =================
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [onlineUsers, setOnlineUsers] = useState<OnlinePresenceUser[]>([]);
+  const [incomingChallenge, setIncomingChallenge] = useState<ChallengeRow | null>(null);
+  const [outgoingChallenge, setOutgoingChallenge] = useState<ChallengeRow | null>(null);
+  const [waitingRoom, setWaitingRoom] = useState<OnlineGameRow | null>(null);
+  const [activeOnlineGame, setActiveOnlineGame] = useState<OnlineGameRow | null>(null);
+  const [lobbyColorPref, setLobbyColorPref] = useState<ColorPreference>('random');
+  const [customLobbyFen, setCustomLobbyFen] = useState<string>(STANDARD_START_FEN);
+
+  const lobbyChannelRef = useRef<RealtimeChannel | null>(null);
+  const gameChannelRef = useRef<RealtimeChannel | null>(null);
+  const appliedOnlinePlyRef = useRef<number>(0);
+
+  // ================= CHESS BOARD & ENGINE STATE =================
   const gameRef = useRef<Chess>(new Chess(STANDARD_START_FEN));
   const [startFen, setStartFen] = useState<string>(STANDARD_START_FEN);
   const [isCustomStartPosition, setIsCustomStartPosition] = useState<boolean>(false);
@@ -146,15 +194,15 @@ export const App: React.FC = () => {
   const [orientation, setOrientation] = useState<PieceColor>('w');
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
 
-  // Stockfish WASM instances (separate worker for Bot play & Game Review)
+  // Stockfish WASM & Berserk Worker instances
   const sfBotRef = useRef<StockfishEngine | null>(null);
   const sfReviewRef = useRef<StockfishEngine | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerReqIdRef = useRef<number>(1);
-  // Separate background worker for custom Berserk engine so UI never freezes
   const botWorkerRef = useRef<Worker | null>(null);
   const botReqIdRef = useRef<number>(0);
   const botMoveHandlerRef = useRef<((msg: WorkerResponse) => void) | null>(null);
+
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [analysisProgress, setAnalysisProgress] = useState<{ completed: number; total: number }>({
     completed: 0,
@@ -187,6 +235,9 @@ export const App: React.FC = () => {
     [selectedBotId]
   );
 
+  const isOnlineMatch = Boolean(activeOnlineGame);
+
+  // Initialize Workers
   useEffect(() => {
     const worker = new Worker(
       new URL('./workers/analysis.worker.ts', import.meta.url),
@@ -233,6 +284,30 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Restore Supabase Auth session on mount
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!mounted) return;
+      if (data.session?.user) {
+        const prof = await fetchUserProfile(data.session.user.id);
+        if (mounted) setProfile(prof);
+      }
+      if (mounted) setAuthLoading(false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setProfile(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
@@ -255,7 +330,7 @@ export const App: React.FC = () => {
   }, [soundEnabled]);
 
   useEffect(() => {
-    if (activeTab === 'home' || activeTab === 'editor') return;
+    if (activeTab === 'home' || activeTab === 'editor' || activeTab === 'online') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowLeft') {
@@ -270,12 +345,360 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeTab, verboseMoves.length]);
 
+  const playSoundForMove = useCallback((game: Chess, flags: string, captured?: string) => {
+    if (game.isGameOver()) {
+      soundEngine.play('gameOver');
+    } else if (game.inCheck()) {
+      soundEngine.play('check');
+    } else if (flags.includes('k') || flags.includes('q')) {
+      soundEngine.play('castle');
+    } else if (captured || flags.includes('e')) {
+      soundEngine.play('capture');
+    } else {
+      soundEngine.play('move');
+    }
+  }, []);
+
+  // Enter an active online game onto the chessboard
+  const enterOnlineMatch = useCallback(
+    (onlineGame: OnlineGameRow, currentProfile: UserProfile) => {
+      const myCol: PieceColor = onlineGame.white_id === currentProfile.id ? 'w' : 'b';
+      const rebuilt = new Chess(onlineGame.start_fen);
+      const fens = [onlineGame.start_fen];
+      const movesArray = Array.isArray(onlineGame.moves_json) ? onlineGame.moves_json : [];
+
+      for (const m of movesArray) {
+        try {
+          const res = rebuilt.move({
+            from: m.from,
+            to: m.to,
+            promotion: m.promotion || 'q',
+          });
+          if (res) fens.push(rebuilt.fen());
+        } catch {
+          break;
+        }
+      }
+
+      const hist = rebuilt.history({ verbose: true });
+      gameRef.current = rebuilt;
+      appliedOnlinePlyRef.current = hist.length;
+      setStartFen(onlineGame.start_fen);
+      setIsCustomStartPosition(onlineGame.start_fen !== STANDARD_START_FEN);
+      setVerboseMoves(hist);
+      setFensByPly(fens);
+      setActivePly(hist.length);
+      setPlayerColor(myCol);
+      setOrientation(myCol);
+      setUserArrows([]);
+      setHighlights([]);
+      setPostGameModalDismissed(false);
+
+      if (onlineGame.status === 'finished' && onlineGame.win_reason === 'resign') {
+        setResignedSide(onlineGame.winner_color === 'w' ? 'b' : 'w');
+      } else {
+        setResignedSide(null);
+      }
+
+      setWaitingRoom(null);
+      setOutgoingChallenge(null);
+      setIncomingChallenge(null);
+      setActiveOnlineGame(onlineGame);
+      setActiveTab('play');
+      soundEngine.play('gameStart');
+    },
+    []
+  );
+
+  // Auto-join ?room=CODE once profile is signed in
+  useEffect(() => {
+    if (!profile || !pendingInviteCode) return;
+    const code = pendingInviteCode;
+    setPendingInviteCode(null);
+
+    // Clean ?room= from URL bar
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('room');
+    window.history.replaceState({}, '', cleanUrl.toString());
+
+    joinInviteRoomByCode(code, profile)
+      .then((joinedGame) => {
+        if (joinedGame.status === 'active') {
+          enterOnlineMatch(joinedGame, profile);
+        } else {
+          setWaitingRoom(joinedGame);
+          setActiveTab('online');
+        }
+      })
+      .catch(() => {
+        setActiveTab('online');
+      });
+  }, [profile, pendingInviteCode, enterOnlineMatch]);
+
+  // Global Online Lobby Presence + Instant Challenge Broadcasts & DB listener
+  useEffect(() => {
+    if (!profile) {
+      setOnlineUsers([]);
+      return;
+    }
+
+    const channel = supabase.channel('lobby:chess-plus', {
+      config: { presence: { key: profile.id } },
+    });
+    lobbyChannelRef.current = channel;
+
+    const syncPresenceList = () => {
+      const state = channel.presenceState<OnlinePresenceUser>();
+      const list: OnlinePresenceUser[] = [];
+      for (const entries of Object.values(state)) {
+        if (entries && entries.length > 0) {
+          list.push(entries[0]);
+        }
+      }
+      list.sort((a, b) => b.elo - a.elo);
+      setOnlineUsers(list);
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, syncPresenceList)
+      .on('broadcast', { event: 'challenge_notify' }, ({ payload }) => {
+        const ch = payload as ChallengeRow;
+        if (ch && ch.to_user_id === profile.id && ch.status === 'pending') {
+          setIncomingChallenge(ch);
+          soundEngine.play('check');
+        }
+      })
+      .on('broadcast', { event: 'challenge_cancelled' }, ({ payload }) => {
+        const id = payload?.challengeId;
+        setIncomingChallenge((prev) => (prev?.id === id ? null : prev));
+      })
+      .on('broadcast', { event: 'challenge_declined' }, ({ payload }) => {
+        const id = payload?.challengeId;
+        setOutgoingChallenge((prev) => (prev?.id === id ? null : prev));
+      })
+      .on('broadcast', { event: 'challenge_accepted' }, ({ payload }) => {
+        const game = payload?.game as OnlineGameRow | undefined;
+        if (
+          game &&
+          (game.white_id === profile.id || game.black_id === profile.id)
+        ) {
+          enterOnlineMatch(game, profile);
+        }
+      })
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'challenges',
+          filter: `to_user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          const row = payload.new as ChallengeRow;
+          if (row?.status === 'pending') {
+            setIncomingChallenge(row);
+          } else if (row?.id) {
+            setIncomingChallenge((prev) => (prev?.id === row.id ? null : prev));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'challenges',
+          filter: `from_user_id=eq.${profile.id}`,
+        },
+        async (payload) => {
+          const row = payload.new as ChallengeRow;
+          if (row?.status === 'accepted' && row.game_id) {
+            const game = await fetchOnlineGameById(row.game_id);
+            if (game) enterOnlineMatch(game, profile);
+          } else if (row?.status === 'declined' || row?.status === 'cancelled') {
+            setOutgoingChallenge((prev) => (prev?.id === row.id ? null : prev));
+          }
+        }
+      )
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({
+            userId: profile.id,
+            username: profile.username,
+            elo: profile.elo,
+            isGuest: profile.is_guest,
+            status: 'available',
+            joinedAt: Date.now(),
+          } satisfies OnlinePresenceUser);
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+      lobbyChannelRef.current = null;
+    };
+  }, [profile?.id, profile?.username, profile?.elo, profile?.is_guest, enterOnlineMatch]);
+
+  // Update presence status ('available' vs 'playing') when activeOnlineGame changes
+  useEffect(() => {
+    if (!profile || !lobbyChannelRef.current) return;
+    const isPlayingNow = activeOnlineGame?.status === 'active';
+    lobbyChannelRef.current
+      .track({
+        userId: profile.id,
+        username: profile.username,
+        elo: profile.elo,
+        isGuest: profile.is_guest,
+        status: isPlayingNow ? 'playing' : 'available',
+        joinedAt: Date.now(),
+      } satisfies OnlinePresenceUser)
+      .catch(() => {});
+  }, [activeOnlineGame?.status, profile]);
+
+  // Watch waiting invite room so Creator jumps onto the board as soon as Friend joins!
+  useEffect(() => {
+    if (!waitingRoom || !profile) return;
+    const roomChan = supabase
+      .channel(`waiting-room:${waitingRoom.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'online_games',
+          filter: `id=eq.${waitingRoom.id}`,
+        },
+        (payload) => {
+          const updated = payload.new as OnlineGameRow;
+          if (updated && updated.status === 'active') {
+            enterOnlineMatch(updated, profile);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(roomChan);
+    };
+  }, [waitingRoom?.id, profile, enterOnlineMatch]);
+
+  // Active Online Game Real-Time Move & Resign Synchronization (<50ms Broadcast + Postgres fallback!)
+  useEffect(() => {
+    if (!activeOnlineGame || !profile) return;
+    const gameId = activeOnlineGame.id;
+
+    const applyIncomingMovesState = (
+      movesList: SerializedMove[],
+      nextStatus: OnlineGameRow['status'],
+      winReason: string | null,
+      winnerColor: OnlineGameRow['winner_color'],
+      resultText: string | null
+    ) => {
+      if (movesList.length > appliedOnlinePlyRef.current) {
+        const g = gameRef.current;
+        for (let i = appliedOnlinePlyRef.current; i < movesList.length; i++) {
+          const m = movesList[i];
+          try {
+            const executed = g.move({
+              from: m.from,
+              to: m.to,
+              promotion: m.promotion || 'q',
+            });
+            if (executed && i === movesList.length - 1) {
+              playSoundForMove(g, executed.flags, executed.captured);
+            }
+          } catch {
+            break;
+          }
+        }
+
+        const hist = g.history({ verbose: true });
+        appliedOnlinePlyRef.current = hist.length;
+        const temp = new Chess(activeOnlineGame.start_fen);
+        const fens = [activeOnlineGame.start_fen];
+        for (const hm of hist) {
+          temp.move({ from: hm.from, to: hm.to, promotion: hm.promotion });
+          fens.push(temp.fen());
+        }
+        setVerboseMoves(hist);
+        setFensByPly(fens);
+        setActivePly(hist.length);
+        if (g.isGameOver()) {
+          setPostGameModalDismissed(false);
+        }
+      }
+
+      if (nextStatus === 'finished') {
+        if (winReason === 'resign' && winnerColor && winnerColor !== 'draw') {
+          setResignedSide((prev) => {
+            if (!prev) soundEngine.play('gameOver');
+            return winnerColor === 'w' ? 'b' : 'w';
+          });
+          setPostGameModalDismissed(false);
+        }
+        setActiveOnlineGame((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'finished',
+                win_reason: winReason,
+                winner_color: winnerColor,
+                result_text: resultText,
+              }
+            : null
+        );
+      }
+    };
+
+    const gChan = supabase.channel(`game:${gameId}`);
+    gameChannelRef.current = gChan;
+
+    gChan
+      .on('broadcast', { event: 'game_sync' }, ({ payload }) => {
+        if (!payload) return;
+        applyIncomingMovesState(
+          payload.moves || [],
+          payload.status || 'active',
+          payload.winReason || null,
+          payload.winnerColor || null,
+          payload.resultText || null
+        );
+      })
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'online_games',
+          filter: `id=eq.${gameId}`,
+        },
+        (payload) => {
+          const row = payload.new as OnlineGameRow;
+          if (!row) return;
+          applyIncomingMovesState(
+            Array.isArray(row.moves_json) ? row.moves_json : [],
+            row.status,
+            row.win_reason,
+            row.winner_color,
+            row.result_text
+          );
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(gChan);
+      gameChannelRef.current = null;
+    };
+  }, [activeOnlineGame?.id, activeOnlineGame?.start_fen, profile?.id, playSoundForMove]);
+
   const moveHistory = useMemo(() => verboseMoves.map((m) => m.san), [verboseMoves]);
   const gameSignature = useMemo(
     () => `${startFen}|${moveHistory.join(',')}`,
     [startFen, moveHistory]
   );
 
+  // Post-Game Stockfish Review Trigger
   useEffect(() => {
     if (activeTab !== 'analysis') return;
     const sfReview = sfReviewRef.current;
@@ -318,25 +741,23 @@ export const App: React.FC = () => {
           })
           .catch(() => {
             if (workerReqIdRef.current === reqId && fallbackWorker) {
-              const payload: WorkerRequest = {
+              fallbackWorker.postMessage({
                 type: 'ANALYZE_GAME',
                 requestId: reqId,
                 signature: gameSignature,
                 startFen,
                 moves: rawMoves,
-              };
-              fallbackWorker.postMessage(payload);
+              } satisfies WorkerRequest);
             }
           });
       } else if (fallbackWorker) {
-        const payload: WorkerRequest = {
+        fallbackWorker.postMessage({
           type: 'ANALYZE_GAME',
           requestId: reqId,
           signature: gameSignature,
           startFen,
           moves: rawMoves,
-        };
-        fallbackWorker.postMessage(payload);
+        } satisfies WorkerRequest);
       }
     } else {
       if (singleFenCache[startFen]) {
@@ -375,12 +796,6 @@ export const App: React.FC = () => {
               } satisfies WorkerRequest);
             }
           });
-      } else if (fallbackWorker) {
-        fallbackWorker.postMessage({
-          type: 'EVAL_SINGLE',
-          requestId: reqId,
-          fen: startFen,
-        } satisfies WorkerRequest);
       }
     }
   }, [activeTab, gameSignature, startFen, verboseMoves, cachedGameReview, singleFenCache]);
@@ -463,15 +878,18 @@ export const App: React.FC = () => {
       viewedGame = gameRef.current;
     }
 
-    const finished = gameRef.current.isGameOver() || resignedSide !== null;
+    const finished =
+      gameRef.current.isGameOver() ||
+      resignedSide !== null ||
+      activeOnlineGame?.status === 'finished';
 
     const map: Record<string, { to: string; isCapture: boolean; isPromotion: boolean }[]> = {};
-    const isVsAi = selectedBot.styleTag !== 'human';
+    const mustMatchPlayerColor = isOnlineMatch || selectedBot.styleTag !== 'human';
     const allowMakingMove =
       activeTab === 'play' &&
       !finished &&
       isAtLatestPly &&
-      (!isVsAi || viewedGame.turn() === playerColor);
+      (!mustMatchPlayerColor || viewedGame.turn() === playerColor);
 
     if (allowMakingMove) {
       const moves = viewedGame.moves({ verbose: true });
@@ -500,6 +918,13 @@ export const App: React.FC = () => {
 
     let status: string =
       viewedGame.turn() === 'w' ? t.status.whiteToMove : t.status.blackToMove;
+    if (isOnlineMatch && !finished) {
+      status =
+        viewedGame.turn() === playerColor
+          ? t.online.yourTurn
+          : t.online.opponentTurn;
+    }
+
     if (resignedSide === 'w') {
       status = t.status.resignedBlackWins;
     } else if (resignedSide === 'b') {
@@ -523,26 +948,28 @@ export const App: React.FC = () => {
       statusText: status,
       isGameFinished: finished,
     };
-  }, [viewedFen, playPieces, selectedBot, playerColor, activeTab, isAtLatestPly, resignedSide, t]);
-
-  const playSoundForMove = useCallback((game: Chess, flags: string, captured?: string) => {
-    if (game.isGameOver()) {
-      soundEngine.play('gameOver');
-    } else if (game.inCheck()) {
-      soundEngine.play('check');
-    } else if (flags.includes('k') || flags.includes('q')) {
-      soundEngine.play('castle');
-    } else if (captured || flags.includes('e')) {
-      soundEngine.play('capture');
-    } else {
-      soundEngine.play('move');
-    }
-  }, []);
+  }, [
+    viewedFen,
+    playPieces,
+    selectedBot,
+    playerColor,
+    activeTab,
+    isAtLatestPly,
+    resignedSide,
+    isOnlineMatch,
+    activeOnlineGame?.status,
+    t,
+  ]);
 
   const handlePlayMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (!isAtLatestPly || isGameFinished) return false;
       const game = gameRef.current;
+
+      if (isOnlineMatch && game.turn() !== playerColor) {
+        return false;
+      }
+
       try {
         const move = game.move({
           from,
@@ -552,21 +979,97 @@ export const App: React.FC = () => {
         if (!move) return false;
 
         syncFromGameRef();
-        if (game.isGameOver()) {
+        const over = game.isGameOver();
+        if (over) {
           setPostGameModalDismissed(false);
         }
         playSoundForMove(game, move.flags, move.captured);
+
+        // Broadcast & persist if in an Online Match!
+        if (activeOnlineGame) {
+          const hist = game.history({ verbose: true });
+          appliedOnlinePlyRef.current = hist.length;
+          const serialized: SerializedMove[] = hist.map((hm) => ({
+            from: hm.from,
+            to: hm.to,
+            promotion: hm.promotion,
+            san: hm.san,
+          }));
+
+          let finishInfo:
+            | {
+                resultText: string;
+                winReason: string;
+                winnerColor: 'w' | 'b' | 'draw';
+              }
+            | undefined;
+
+          if (over) {
+            if (game.isCheckmate()) {
+              const winner: 'w' | 'b' = game.turn() === 'w' ? 'b' : 'w';
+              finishInfo = {
+                resultText: winner === 'w' ? '1-0' : '0-1',
+                winReason: 'checkmate',
+                winnerColor: winner,
+              };
+            } else {
+              finishInfo = {
+                resultText: '1/2-1/2',
+                winReason: game.isStalemate() ? 'stalemate' : 'draw',
+                winnerColor: 'draw',
+              };
+            }
+            setActiveOnlineGame((prev) =>
+              prev ? { ...prev, status: 'finished' } : null
+            );
+          }
+
+          gameChannelRef.current
+            ?.send({
+              type: 'broadcast',
+              event: 'game_sync',
+              payload: {
+                moves: serialized,
+                status: finishInfo ? 'finished' : 'active',
+                winReason: finishInfo?.winReason || null,
+                winnerColor: finishInfo?.winnerColor || null,
+                resultText: finishInfo?.resultText || null,
+              },
+            })
+            .catch(() => {});
+
+          persistOnlineMove(
+            activeOnlineGame.id,
+            game.fen(),
+            serialized,
+            game.turn(),
+            finishInfo
+          ).catch(() => {});
+        }
+
         return true;
       } catch {
         soundEngine.play('illegal');
         return false;
       }
     },
-    [isAtLatestPly, isGameFinished, syncFromGameRef, playSoundForMove]
+    [
+      isAtLatestPly,
+      isGameFinished,
+      isOnlineMatch,
+      playerColor,
+      activeOnlineGame,
+      syncFromGameRef,
+      playSoundForMove,
+    ]
   );
 
+  // Bot automatic response ONLY when NOT in an online human match!
   useEffect(() => {
-    if (activeTab !== 'play' || !isAtLatestPly || isGameFinished) return;
+    if (isOnlineMatch || activeTab !== 'play' || !isAtLatestPly || isGameFinished) {
+      setIsBotThinking(false);
+      return;
+    }
     if (selectedBot.styleTag === 'human') {
       setIsBotThinking(false);
       return;
@@ -580,7 +1083,6 @@ export const App: React.FC = () => {
 
     setIsBotThinking(true);
 
-    // Real Stockfish WASM bots (Club 1650, Master 2400, Max 3100)
     const sfConfig = STOCKFISH_BOT_CONFIG[selectedBot.id];
     if (sfConfig && sfBotRef.current) {
       const reqId = ++botReqIdRef.current;
@@ -615,7 +1117,6 @@ export const App: React.FC = () => {
       };
     }
 
-    // Strong Berserk engine runs off-thread in its own Web Worker
     if (selectedBot.id === 'berserk-ai' && botWorkerRef.current) {
       const reqId = ++botReqIdRef.current;
       const fenAtRequest = game.fen();
@@ -635,20 +1136,19 @@ export const App: React.FC = () => {
             playSoundForMove(g, executed.flags, executed.captured);
           }
         } catch {
-          // ignore invalid engine move
+          // ignore
         }
         setIsBotThinking(false);
       };
-      const payload: WorkerRequest = {
+      botWorkerRef.current.postMessage({
         type: 'BOT_MOVE',
         requestId: reqId,
         fen: fenAtRequest,
         botId: selectedBot.id,
         timeMs: 1500,
-      };
-      botWorkerRef.current.postMessage(payload);
+      } satisfies WorkerRequest);
       return () => {
-        botReqIdRef.current++; // invalidate stale replies
+        botReqIdRef.current++;
       };
     }
 
@@ -658,9 +1158,7 @@ export const App: React.FC = () => {
         const executed = game.move(chosen);
         if (executed) {
           syncFromGameRef();
-          if (game.isGameOver()) {
-            setPostGameModalDismissed(false);
-          }
+          if (game.isGameOver()) setPostGameModalDismissed(false);
           playSoundForMove(game, executed.flags, executed.captured);
         }
       }
@@ -669,6 +1167,7 @@ export const App: React.FC = () => {
 
     return () => window.clearTimeout(timer);
   }, [
+    isOnlineMatch,
     viewedFen,
     activeTab,
     isAtLatestPly,
@@ -679,8 +1178,9 @@ export const App: React.FC = () => {
     playSoundForMove,
   ]);
 
-  const startFreshGame = useCallback(
+  const startFreshLocalGame = useCallback(
     (initialFen: string, asColor: PieceColor, isCustom: boolean) => {
+      setActiveOnlineGame(null);
       const next = new Chess(initialFen);
       gameRef.current = next;
       setStartFen(initialFen);
@@ -700,7 +1200,54 @@ export const App: React.FC = () => {
   );
 
   const handleResignOrFinishGame = () => {
-    if (verboseMoves.length === 0 || isGameFinished) return;
+    if (isGameFinished) return;
+
+    if (activeOnlineGame) {
+      const loser = playerColor;
+      const winner: 'w' | 'b' = loser === 'w' ? 'b' : 'w';
+      const resultText = winner === 'w' ? '1-0' : '0-1';
+
+      setResignedSide(loser);
+      setPostGameModalDismissed(false);
+      setActiveOnlineGame((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'finished',
+              win_reason: 'resign',
+              winner_color: winner,
+              result_text: resultText,
+            }
+          : null
+      );
+      soundEngine.play('gameOver');
+
+      const serialized: SerializedMove[] = verboseMoves.map((hm) => ({
+        from: hm.from,
+        to: hm.to,
+        promotion: hm.promotion,
+        san: hm.san,
+      }));
+
+      gameChannelRef.current
+        ?.send({
+          type: 'broadcast',
+          event: 'game_sync',
+          payload: {
+            moves: serialized,
+            status: 'finished',
+            winReason: 'resign',
+            winnerColor: winner,
+            resultText,
+          },
+        })
+        .catch(() => {});
+
+      resignOnlineGame(activeOnlineGame.id, loser).catch(() => {});
+      return;
+    }
+
+    if (verboseMoves.length === 0) return;
     const loser: PieceColor =
       selectedBot.styleTag === 'human' ? gameRef.current.turn() : playerColor;
     setResignedSide(loser);
@@ -715,6 +1262,7 @@ export const App: React.FC = () => {
   };
 
   const handleUndoMove = () => {
+    if (isOnlineMatch) return;
     const game = gameRef.current;
     if (game.history().length === 0 || isGameFinished) return;
 
@@ -734,6 +1282,92 @@ export const App: React.FC = () => {
     soundEngine.play('move');
   };
 
+  // ================= ONLINE LOBBY ACTIONS =================
+  const handleChallengeUser = async (target: OnlinePresenceUser) => {
+    if (!profile) return;
+    const ch = await sendChallenge(
+      profile,
+      { userId: target.userId, username: target.username },
+      lobbyColorPref,
+      customLobbyFen
+    );
+    setOutgoingChallenge(ch);
+    lobbyChannelRef.current
+      ?.send({
+        type: 'broadcast',
+        event: 'challenge_notify',
+        payload: ch,
+      })
+      .catch(() => {});
+  };
+
+  const handleCancelOutgoingChallenge = async () => {
+    if (!outgoingChallenge) return;
+    const id = outgoingChallenge.id;
+    setOutgoingChallenge(null);
+    await updateChallengeStatus(id, 'cancelled');
+    lobbyChannelRef.current
+      ?.send({
+        type: 'broadcast',
+        event: 'challenge_cancelled',
+        payload: { challengeId: id },
+      })
+      .catch(() => {});
+  };
+
+  const handleAcceptIncomingChallenge = async (ch: ChallengeRow) => {
+    if (!profile) return;
+    setIncomingChallenge(null);
+    const createdGame = await acceptChallengeAndCreateGame(ch, profile);
+    lobbyChannelRef.current
+      ?.send({
+        type: 'broadcast',
+        event: 'challenge_accepted',
+        payload: { game: createdGame },
+      })
+      .catch(() => {});
+    enterOnlineMatch(createdGame, profile);
+  };
+
+  const handleDeclineIncomingChallenge = async (ch: ChallengeRow) => {
+    setIncomingChallenge(null);
+    await updateChallengeStatus(ch.id, 'declined');
+    lobbyChannelRef.current
+      ?.send({
+        type: 'broadcast',
+        event: 'challenge_declined',
+        payload: { challengeId: ch.id },
+      })
+      .catch(() => {});
+  };
+
+  const handleCreateInviteRoom = async () => {
+    if (!profile) return;
+    const room = await createInviteRoom(profile, lobbyColorPref, customLobbyFen);
+    setWaitingRoom(room);
+  };
+
+  const handleCancelWaitingRoom = async () => {
+    if (!waitingRoom) return;
+    const id = waitingRoom.id;
+    setWaitingRoom(null);
+    await supabase
+      .from('online_games')
+      .update({ status: 'finished', win_reason: 'cancelled' })
+      .eq('id', id);
+  };
+
+  const handleJoinRoomByCode = async (code: string) => {
+    if (!profile) return;
+    const joined = await joinInviteRoomByCode(code, profile);
+    if (joined.status === 'active') {
+      enterOnlineMatch(joined, profile);
+    } else {
+      setWaitingRoom(joined);
+    }
+  };
+
+  // ================= EDITOR ACTIONS =================
   const editorFen = useMemo(
     () =>
       buildFenFromEditor({
@@ -817,26 +1451,32 @@ export const App: React.FC = () => {
 
   const handleStartFromEditorPosition = () => {
     if (!isEditorFenPlayable) return;
-    startFreshGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN);
+    startFreshLocalGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN);
     setActiveTab('play');
+  };
+
+  const handlePlayOnlineFromEditorPosition = () => {
+    if (!isEditorFenPlayable) return;
+    setCustomLobbyFen(editorFen);
+    setActiveTab('online');
   };
 
   const handleAnalyzeFromEditorPosition = () => {
     if (!isEditorFenPlayable) return;
-    startFreshGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN);
+    startFreshLocalGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN);
     setShowEvalBar(true);
     setActiveTab('analysis');
   };
 
   const handleQuickPlayWithBot = (botId: string) => {
     setSelectedBotId(botId);
-    startFreshGame(STANDARD_START_FEN, playerColor, false);
+    startFreshLocalGame(STANDARD_START_FEN, playerColor, false);
     setActiveTab('play');
   };
 
   const handleQuickLoadFen = (fen: string, target: 'play' | 'analysis'): boolean => {
     if (!isPlayableStandardFen(fen)) return false;
-    startFreshGame(fen, playerColor, fen !== STANDARD_START_FEN);
+    startFreshLocalGame(fen, playerColor, fen !== STANDARD_START_FEN);
     if (target === 'analysis') setShowEvalBar(true);
     setActiveTab(target);
     return true;
@@ -854,7 +1494,31 @@ export const App: React.FC = () => {
   const topColor: PieceColor = orientation === 'w' ? 'b' : 'w';
   const bottomColor: PieceColor = orientation;
 
+  const onlineOpponentName = useMemo(() => {
+    if (!activeOnlineGame || !profile) return null;
+    return activeOnlineGame.white_id === profile.id
+      ? activeOnlineGame.black_name || 'Online Player'
+      : activeOnlineGame.white_name || 'Online Player';
+  }, [activeOnlineGame, profile]);
+
   const getStripProfile = (sideColor: PieceColor) => {
+    if (activeOnlineGame) {
+      const name =
+        sideColor === 'w'
+          ? activeOnlineGame.white_name || t.controls.white
+          : activeOnlineGame.black_name || t.controls.black;
+      const isMe = sideColor === playerColor;
+      return {
+        badge: name.slice(0, 2).toUpperCase(),
+        badgeClass: isMe
+          ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-indigo-500/30'
+          : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 ring-emerald-500/30',
+        title: name,
+        meta: isMe ? t.playPanel.you : 'LIVE',
+        thinking: false,
+      };
+    }
+
     const isBotSide =
       selectedBot.styleTag !== 'human' && sideColor !== playerColor;
     if (isBotSide) {
@@ -875,7 +1539,7 @@ export const App: React.FC = () => {
           ? `${t.playPanel.freeBoardPlayer} (${
               sideColor === 'w' ? t.controls.white : t.controls.black
             })`
-          : t.playPanel.you,
+          : profile?.username || t.playPanel.you,
       meta: sideColor === 'w' ? t.controls.white : t.controls.black,
       thinking: false,
     };
@@ -895,19 +1559,25 @@ export const App: React.FC = () => {
     activeTab === 'play' &&
     isGameFinished &&
     !postGameModalDismissed &&
-    verboseMoves.length > 0
+    (verboseMoves.length > 0 || isOnlineMatch)
       ? {
           title: t.postGame.finishedTitle,
           subtitle: statusText,
           reviewLabel: t.postGame.runReviewBtn,
-          rematchLabel: t.postGame.rematchBtn,
+          rematchLabel: isOnlineMatch ? t.postGame.backToLobbyBtn : t.postGame.rematchBtn,
           onRunReview: handleLaunchPostGameReview,
-          onRematch: () => startFreshGame(STANDARD_START_FEN, playerColor, false),
+          onRematch: () => {
+            if (isOnlineMatch) {
+              setPostGameModalDismissed(true);
+              setActiveTab('online');
+            } else {
+              startFreshLocalGame(STANDARD_START_FEN, playerColor, false);
+            }
+          },
           onDismiss: () => setPostGameModalDismissed(true),
         }
       : null;
 
-  // Dynamic mobile board max-width so board + player strips + mobile dock all fit on 1 phone screen without scrolling!
   const boardContainerWidthClass = isEditorMode
     ? 'max-w-[min(94vw,calc(100dvh-335px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'analysis'
@@ -916,6 +1586,14 @@ export const App: React.FC = () => {
 
   return (
     <div className="h-[100dvh] w-full flex flex-col lg:flex-row bg-zinc-100/70 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 overflow-hidden">
+      {/* Global Incoming Challenge Toast */}
+      <IncomingChallengeToast
+        challenge={incomingChallenge}
+        t={t}
+        onAccept={handleAcceptIncomingChallenge}
+        onDecline={handleDeclineIncomingChallenge}
+      />
+
       {/* Top Header (Mobile) / Left Sidebar (Desktop) */}
       <LeftSidebar
         activeTab={activeTab}
@@ -929,6 +1607,9 @@ export const App: React.FC = () => {
         boardTheme={boardTheme}
         onSelectBoardTheme={setBoardTheme}
         t={t}
+        onlineCount={onlineUsers.length}
+        hasIncomingChallenge={Boolean(incomingChallenge)}
+        username={profile?.username || null}
       />
 
       {/* VIEW 1: INITIAL HOME HUB */}
@@ -942,17 +1623,46 @@ export const App: React.FC = () => {
           onQuickPlayWithBot={handleQuickPlayWithBot}
           onQuickLoadFen={handleQuickLoadFen}
         />
+      ) : activeTab === 'online' ? (
+        /* VIEW 2: LIVE ONLINE LOBBY & ACCOUNT HUB */
+        <OnlineLobby
+          t={t}
+          profile={profile}
+          authLoading={authLoading}
+          onAuthSuccess={(prof) => setProfile(prof)}
+          onSignOut={async () => {
+            await signOutAccount();
+            setProfile(null);
+            setActiveOnlineGame(null);
+            setWaitingRoom(null);
+          }}
+          onlineUsers={onlineUsers}
+          outgoingChallenge={outgoingChallenge}
+          waitingRoom={waitingRoom}
+          activeOnlineGame={activeOnlineGame}
+          pendingInviteCode={pendingInviteCode}
+          lobbyColorPref={lobbyColorPref}
+          onChangeLobbyColorPref={setLobbyColorPref}
+          customLobbyFen={customLobbyFen}
+          onResetCustomLobbyFen={() => setCustomLobbyFen(STANDARD_START_FEN)}
+          onNavigate={setActiveTab}
+          onChallengeUser={handleChallengeUser}
+          onCancelOutgoingChallenge={handleCancelOutgoingChallenge}
+          onCreateInviteRoom={handleCreateInviteRoom}
+          onCancelWaitingRoom={handleCancelWaitingRoom}
+          onJoinRoomByCode={handleJoinRoomByCode}
+          onReturnToActiveMatch={() => setActiveTab('play')}
+        />
       ) : (
-        /* VIEW 2: BOARD WORKSPACE + RIGHT PANEL */
+        /* VIEW 3: BOARD WORKSPACE + RIGHT PANEL */
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden min-w-0">
-          {/* Center Board Stage (hidden on mobile ONLY when browsing full-screen Bots or Modes catalogs!) */}
           <main
             className={`${
               isCatalogTab ? 'hidden lg:flex' : 'flex'
             } flex-1 min-h-0 flex-col items-center justify-center px-2.5 py-2 sm:p-5 lg:p-6 min-w-0 overflow-hidden`}
           >
             <div className={`w-full ${boardContainerWidthClass} flex flex-col gap-1.5 sm:gap-2`}>
-              {/* Desktop Status Strip (hidden on mobile to save vertical space, shown compactly in player/top bars) */}
+              {/* Desktop Status Strip */}
               <div className="hidden lg:flex items-center justify-between px-1 gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
@@ -961,6 +1671,8 @@ export const App: React.FC = () => {
                         ? 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-400'
                         : activeTab === 'analysis'
                         ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
+                        : isOnlineMatch
+                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
                         : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
                     }`}
                   >
@@ -968,7 +1680,7 @@ export const App: React.FC = () => {
                       className={`w-1.5 h-1.5 rounded-full ${
                         isEditorMode
                           ? 'bg-amber-500'
-                          : activeTab === 'analysis'
+                          : activeTab === 'analysis' || isOnlineMatch
                           ? 'bg-emerald-500'
                           : isGameFinished
                           ? 'bg-amber-500'
@@ -979,6 +1691,8 @@ export const App: React.FC = () => {
                       ? t.status.editorActive
                       : activeTab === 'analysis'
                       ? t.status.analysisActive
+                      : isOnlineMatch
+                      ? t.online.onlineMatchBadge
                       : t.status.standardMode}
                   </span>
 
@@ -1009,25 +1723,26 @@ export const App: React.FC = () => {
                         : 'text-zinc-600 dark:text-zinc-300'
                     }`}
                   >
-                    {activeTab === 'play' && isBotThinking
+                    {activeTab === 'play' && !isOnlineMatch && isBotThinking
                       ? t.status.botThinking
                       : statusText}
                   </div>
                 )}
               </div>
 
-              {/* Mobile Horizontal Move Ribbon & Analysis Banner */}
+              {/* Mobile Horizontal Move Ribbon */}
               <MobileTopRibbon
                 activeTab={activeTab}
                 language={language}
                 t={t}
+                isOnlineMatch={isOnlineMatch}
                 moveHistory={moveHistory}
                 activePly={activePly}
                 onStepToPly={setActivePly}
                 selectedBot={selectedBot}
                 playerColor={playerColor}
                 onChangePlayerColor={(col) =>
-                  startFreshGame(
+                  startFreshLocalGame(
                     isCustomStartPosition ? startFen : STANDARD_START_FEN,
                     col,
                     isCustomStartPosition
@@ -1040,7 +1755,7 @@ export const App: React.FC = () => {
                 gameReview={activeGameReview}
               />
 
-              {/* Top Player Strip (hidden in Editor mode on mobile to maximize board size!) */}
+              {/* Top Player Strip */}
               <div
                 className={`${
                   isEditorMode ? 'hidden lg:flex' : 'flex'
@@ -1083,7 +1798,7 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Board Row: Optional EvalBar + Interactive ChessBoard */}
+              {/* Board Row */}
               <div className="flex items-stretch gap-1.5 sm:gap-2 w-full">
                 {shouldShowEvalBar && (
                   <EvalBar
@@ -1105,7 +1820,7 @@ export const App: React.FC = () => {
                     moveBadge={moveBadge}
                     postGameModal={postGameModal}
                     kingInCheckSquare={kingInCheckSquare}
-                    disabled={activeTab === 'play' && isBotThinking}
+                    disabled={activeTab === 'play' && !isOnlineMatch && isBotThinking}
                     promotionTitle={t.playPanel.promotionTitle}
                     arrows={displayedArrows}
                     highlights={highlights}
@@ -1163,7 +1878,6 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {/* Mobile Status Pill (Check / Turn) */}
                   {!isEditorMode && (
                     <span
                       className={`lg:hidden text-[11px] font-semibold mr-1 ${
@@ -1171,13 +1885,15 @@ export const App: React.FC = () => {
                           ? 'text-rose-600 dark:text-rose-400'
                           : isGameFinished
                           ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-zinc-500 dark:text-zinc-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
                       }`}
                     >
-                      {activeTab === 'play' && isBotThinking
+                      {activeTab === 'play' && !isOnlineMatch && isBotThinking
                         ? '...'
                         : kingInCheckSquare
                         ? t.status.check
+                        : isOnlineMatch && !isGameFinished
+                        ? statusText
                         : ''}
                     </span>
                   )}
@@ -1196,7 +1912,7 @@ export const App: React.FC = () => {
                     </button>
                   )}
 
-                  {!isEditorMode && (
+                  {!isEditorMode && !isOnlineMatch && (
                     <button
                       type="button"
                       onClick={handleOpenCurrentInEditor}
@@ -1218,15 +1934,20 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Single-Screen Mobile Bottom Action Dock (Play / Analysis / Editor) */}
+              {/* Mobile Bottom Dock */}
               <MobileBottomDock
                 activeTab={activeTab}
                 t={t}
+                isOnlineMatch={isOnlineMatch}
+                onLeaveOnlineMatch={() => {
+                  if (isGameFinished) setActiveOnlineGame(null);
+                  setActiveTab('online');
+                }}
                 moveHistory={moveHistory}
                 activePly={activePly}
                 isGameFinished={isGameFinished}
                 onStepToPly={setActivePly}
-                onNewGame={() => startFreshGame(STANDARD_START_FEN, playerColor, false)}
+                onNewGame={() => startFreshLocalGame(STANDARD_START_FEN, playerColor, false)}
                 onUndoMove={handleUndoMove}
                 onResignOrFinishGame={handleResignOrFinishGame}
                 onLaunchPostGameReview={handleLaunchPostGameReview}
@@ -1246,6 +1967,7 @@ export const App: React.FC = () => {
                 onApplyPreset={handleApplyPreset}
                 onApplyCustomFen={applyEditorFenString}
                 onStartFromEditorPosition={handleStartFromEditorPosition}
+                onPlayOnlineFromEditorPosition={handlePlayOnlineFromEditorPosition}
                 onAnalyzeFromEditorPosition={handleAnalyzeFromEditorPosition}
               />
 
@@ -1257,17 +1979,31 @@ export const App: React.FC = () => {
             </div>
           </main>
 
-          {/* Desktop Right Panel (also full-screen on mobile for Bots & Modes tabs!) */}
+          {/* Desktop Right Panel */}
           <RightPanel
             activeTab={activeTab}
-            onSelectTab={setActiveTab}
+            onSelectTab={(tab) => {
+              if (tab === 'bots' && isOnlineMatch && isGameFinished) {
+                setActiveOnlineGame(null);
+              }
+              setActiveTab(tab);
+            }}
             language={language}
             t={t}
+            isOnlineMatch={isOnlineMatch}
+            onlineOpponentName={onlineOpponentName}
+            onLeaveOnlineMatch={() => {
+              if (isGameFinished) setActiveOnlineGame(null);
+              setActiveTab('online');
+            }}
             selectedBot={selectedBot}
-            onSelectBot={(id) => setSelectedBotId(id)}
+            onSelectBot={(id) => {
+              setActiveOnlineGame(null);
+              setSelectedBotId(id);
+            }}
             playerColor={playerColor}
             onChangePlayerColor={(col) =>
-              startFreshGame(
+              startFreshLocalGame(
                 isCustomStartPosition ? startFen : STANDARD_START_FEN,
                 col,
                 isCustomStartPosition
@@ -1277,7 +2013,7 @@ export const App: React.FC = () => {
             activePly={activePly}
             isGameFinished={isGameFinished}
             onStepToPly={setActivePly}
-            onNewGame={() => startFreshGame(STANDARD_START_FEN, playerColor, false)}
+            onNewGame={() => startFreshLocalGame(STANDARD_START_FEN, playerColor, false)}
             onResignOrFinishGame={handleResignOrFinishGame}
             onLaunchPostGameReview={handleLaunchPostGameReview}
             onUndoMove={handleUndoMove}
@@ -1303,6 +2039,7 @@ export const App: React.FC = () => {
             onApplyPreset={handleApplyPreset}
             onApplyCustomFen={applyEditorFenString}
             onStartFromEditorPosition={handleStartFromEditorPosition}
+            onPlayOnlineFromEditorPosition={handlePlayOnlineFromEditorPosition}
             onAnalyzeFromEditorPosition={handleAnalyzeFromEditorPosition}
             selectedModeId={selectedModeId}
             onSelectMode={setSelectedModeId}
@@ -1310,8 +2047,14 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Fixed Bottom Navigation Bar on Mobile (< lg) */}
-      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} t={t} />
+      {/* Mobile Fixed Bottom Navigation */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        t={t}
+        onlineCount={onlineUsers.length}
+        hasIncomingChallenge={Boolean(incomingChallenge)}
+      />
     </div>
   );
 };

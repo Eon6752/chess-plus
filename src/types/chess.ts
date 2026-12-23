@@ -1,10 +1,18 @@
 export type Language = 'ru' | 'en';
 export type ThemeMode = 'light' | 'dark';
 export type BoardThemeId = 'slate' | 'tournament' | 'walnut' | 'stone';
-export type WorkspaceTab = 'home' | 'play' | 'analysis' | 'editor' | 'bots' | 'modes';
+export type WorkspaceTab =
+  | 'home'
+  | 'online'
+  | 'play'
+  | 'analysis'
+  | 'editor'
+  | 'bots'
+  | 'modes';
 
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
+export type ColorPreference = 'w' | 'b' | 'random';
 
 export interface BoardPiece {
   color: PieceColor;
@@ -66,10 +74,8 @@ export interface AnalyzedMoveRecord {
 }
 
 export interface GameReviewSummary {
-  /** Key identifying the exact game state that was analyzed */
   signature: string;
   moves: AnalyzedMoveRecord[];
-  /** Precomputed position evaluations for every ply 0..N so stepping is 0ms O(1) */
   plyEvals: LiveEvalResult[];
   accuracyWhite: number;
   accuracyBlack: number;
@@ -95,4 +101,66 @@ export interface GameModeDefinition {
   iconName: 'crown' | 'sparkles' | 'flame' | 'shuffle' | 'shield' | 'layers';
   name: Record<Language, string>;
   description: Record<Language, string>;
+}
+
+// ================= ONLINE MULTIPLAYER & AUTH TYPES =================
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  elo: number;
+  is_guest: boolean;
+  games_played: number;
+  games_won: number;
+}
+
+export interface OnlinePresenceUser {
+  userId: string;
+  username: string;
+  elo: number;
+  isGuest: boolean;
+  status: 'available' | 'playing';
+  joinedAt: number;
+}
+
+export interface SerializedMove {
+  from: string;
+  to: string;
+  promotion?: PieceRole;
+  san: string;
+}
+
+export interface OnlineGameRow {
+  id: string;
+  room_code: string | null;
+  creator_id: string;
+  white_id: string | null;
+  black_id: string | null;
+  white_name: string | null;
+  black_name: string | null;
+  start_fen: string;
+  current_fen: string;
+  moves_json: SerializedMove[];
+  turn: PieceColor;
+  status: 'waiting' | 'active' | 'finished';
+  result_text: string | null;
+  win_reason: string | null;
+  winner_color: 'w' | 'b' | 'draw' | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChallengeRow {
+  id: string;
+  from_user_id: string;
+  from_username: string;
+  from_elo: number;
+  to_user_id: string;
+  to_username: string;
+  challenger_color: ColorPreference;
+  start_fen: string;
+  is_custom_fen: boolean;
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  game_id: string | null;
+  created_at: string;
 }

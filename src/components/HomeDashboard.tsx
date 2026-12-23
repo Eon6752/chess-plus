@@ -3,8 +3,7 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
-  Compass,
-  Play,
+  Globe,
   SlidersHorizontal,
   Sparkles,
   Swords,
@@ -160,11 +159,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
               <button
                 type="button"
+                onClick={() => onNavigate('online')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition shadow-sm"
+              >
+                <Globe className="w-4 h-4" />
+                <span>{t.home.quickStartBtn}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onNavigate('play')}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white transition shadow-sm"
               >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{t.home.quickStartBtn}</span>
+                <Swords className="w-4 h-4" />
+                <span>{t.home.playBotsBtn}</span>
               </button>
 
               <button
@@ -181,6 +189,28 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {/* ================= 4 MAIN FEATURE TILES (2x2 Grid on Mobile!) ================= */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <button
+            type="button"
+            onClick={() => onNavigate('online')}
+            className="group text-left rounded-2xl border border-emerald-500/30 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-emerald-500 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
+          >
+            <div className="space-y-2">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <Globe className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                {t.home.cards.onlineTitle}
+              </h2>
+              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
+                {t.home.cards.onlineDesc}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span>{t.home.cards.onlineAction}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => onNavigate('play')}
@@ -209,7 +239,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
           >
             <div className="space-y-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
                 <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
@@ -219,7 +249,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 {t.home.cards.analysisDesc}
               </p>
             </div>
-            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-cyan-600 dark:text-cyan-400">
               <span>{t.home.cards.analysisAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
@@ -243,28 +273,6 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             </div>
             <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-amber-600 dark:text-amber-400">
               <span>{t.home.cards.editorAction}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('modes')}
-            className="group text-left rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 active:scale-[0.99] hover:border-zinc-400 dark:hover:border-zinc-700 p-3.5 sm:p-4 transition flex flex-col justify-between gap-3 shadow-sm"
-          >
-            <div className="space-y-2">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                <Compass className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <h2 className="text-xs sm:text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                {t.home.cards.modesTitle}
-              </h2>
-              <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 leading-snug sm:leading-relaxed line-clamp-3">
-                {t.home.cards.modesDesc}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-rose-600 dark:text-rose-400">
-              <span>{t.home.cards.modesAction}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </button>
