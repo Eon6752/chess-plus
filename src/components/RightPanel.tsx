@@ -17,6 +17,7 @@ import {
   Flame,
   Globe,
   Hand,
+  HelpCircle,
   Layers,
   Loader2,
   Navigation,
@@ -102,6 +103,7 @@ interface RightPanelProps {
   // Modes tab props
   selectedModeId: GameModeId;
   onSelectMode: (modeId: GameModeId) => void;
+  onShowModeRules: (modeId: GameModeId) => void;
 }
 
 const PIECE_ORDER: PieceRole[] = ['k', 'q', 'r', 'b', 'n', 'p'];
@@ -179,6 +181,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onAnalyzeFromEditorPosition,
   selectedModeId,
   onSelectMode,
+  onShowModeRules,
 }) => {
   const [copiedFen, setCopiedFen] = useState(false);
   const [fenDraft, setFenDraft] = useState(editorFen);
@@ -1287,26 +1290,41 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       </div>
                     </div>
 
-                    {mode.available ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          onSelectMode(mode.id);
-                          onSelectTab('play');
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onShowModeRules(mode.id);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 ${
-                          isActive
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
-                        }`}
+                        title={t.modesView.rulesHintTooltip}
+                        aria-label={`${t.modesView.rulesHintTooltip}: ${mode.name[language]}`}
+                        className="w-7 h-7 rounded-full flex items-center justify-center bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.07] dark:text-zinc-300 dark:hover:bg-[#CBB7FF]/20 dark:hover:text-[#CBB7FF] transition"
                       >
-                        {isActive ? t.modesView.activeMode : t.modesView.selectMode}
+                        <HelpCircle className="w-3.5 h-3.5" />
                       </button>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">
-                        {t.modesView.plannedBadge}
-                      </span>
-                    )}
+
+                      {mode.available ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectMode(mode.id);
+                            onSelectTab('play');
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 ${
+                            isActive
+                              ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
+                              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                          }`}
+                        >
+                          {isActive ? t.modesView.activeMode : t.modesView.selectMode}
+                        </button>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">
+                          {t.modesView.plannedBadge}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-2 leading-relaxed">

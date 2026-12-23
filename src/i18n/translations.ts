@@ -245,6 +245,11 @@ export const translations = {
       plannedBadge: 'Слот архитектуры',
       extensibleTitle: 'Готово к расширению',
       extensibleDesc: 'Каждый новый режим описывается отдельным модулем правил (генерация ходов, особые клетки, условия победы и оверлеи на доске) без переделки интерфейса.',
+      rulesHintTooltip: 'Правила режима',
+      winConditionLabel: 'Условие победы',
+      keyRulesLabel: 'Ключевые правила',
+      playThisMode: 'Играть в этот режим',
+      gotIt: 'Понятно',
     },
   },
   en: {
@@ -491,6 +496,11 @@ export const translations = {
       plannedBadge: 'Architecture Slot',
       extensibleTitle: 'Built for Expansion',
       extensibleDesc: 'Each new mode plugs in as a self-contained rule module (move generation, special squares, win conditions, and board overlays) without redesigning the UI.',
+      rulesHintTooltip: 'Mode rules',
+      winConditionLabel: 'Win Condition',
+      keyRulesLabel: 'Key Rules',
+      playThisMode: 'Play This Mode',
+      gotIt: 'Got it',
     },
   },
 } as const;

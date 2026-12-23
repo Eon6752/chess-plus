@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { ArrowLeftRight, Compass, Eraser, Flame, Info, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeftRight, Compass, Eraser, Flame, HelpCircle, Info, SlidersHorizontal } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
+import { ModeRulesModal } from './components/ModeRulesModal';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import { RightPanel } from './components/RightPanel';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
@@ -224,6 +225,7 @@ export const App: React.FC = () => {
 
   const [selectedBotId, setSelectedBotId] = useState<string>('tactical-club');
   const [selectedModeId, setSelectedModeId] = useState<GameModeId>('standard');
+  const [rulesModalModeId, setRulesModalModeId] = useState<GameModeId | null>(null);
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
@@ -1985,6 +1987,7 @@ export const App: React.FC = () => {
           onNavigate={setActiveTab}
           onQuickPlayWithBot={handleQuickPlayWithBot}
           onQuickPlayMode={handleSelectModeAndStart}
+          onShowModeRules={setRulesModalModeId}
           onQuickLoadFen={handleQuickLoadFen}
         />
       ) : activeTab === 'online' ? (
@@ -2010,6 +2013,7 @@ export const App: React.FC = () => {
           onChangeLobbyColorPref={setLobbyColorPref}
           lobbyModeId={lobbyModeId}
           onChangeLobbyModeId={setLobbyModeId}
+          onShowModeRules={setRulesModalModeId}
           customLobbyFen={customLobbyFen}
           onResetCustomLobbyFen={() => setCustomLobbyFen(STANDARD_START_FEN)}
           onNavigate={setActiveTab}
@@ -2054,6 +2058,18 @@ export const App: React.FC = () => {
                         : activeModeDef.name[language]}
                     </span>
                   </button>
+
+                  {!isEditorMode && activeTab !== 'analysis' && (
+                    <button
+                      type="button"
+                      onClick={() => setRulesModalModeId(effectiveModeId)}
+                      title={t.modesView.rulesHintTooltip}
+                      aria-label={`${t.modesView.rulesHintTooltip}: ${activeModeDef.name[language]}`}
+                      className="w-6 h-6 rounded-full inline-flex items-center justify-center bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.07] dark:text-[#CBB7FF] dark:hover:bg-[#CBB7FF]/20 transition"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                    </button>
+                  )}
 
                   {!isEditorMode && isOnlineMatch && (
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -2258,9 +2274,15 @@ export const App: React.FC = () => {
 
                 <div className="flex items-center gap-1 shrink-0">
                   {!isEditorMode && effectiveModeId !== 'standard' && (
-                    <span className="lg:hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
-                      {activeModeDef.name[language]}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRulesModalModeId(effectiveModeId)}
+                      title={t.modesView.rulesHintTooltip}
+                      className="lg:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#5B4FE0]/12 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]"
+                    >
+                      <span>{activeModeDef.name[language]}</span>
+                      <HelpCircle className="w-3 h-3 shrink-0" />
+                    </button>
                   )}
 
                   {!isEditorMode && (
@@ -2428,9 +2450,20 @@ export const App: React.FC = () => {
             onAnalyzeFromEditorPosition={handleAnalyzeFromEditorPosition}
             selectedModeId={effectiveModeId}
             onSelectMode={handleSelectModeAndStart}
+            onShowModeRules={setRulesModalModeId}
           />
         </div>
       )}
+
+      {/* Global Mode Rules Hint Modal */}
+      <ModeRulesModal
+        modeId={rulesModalModeId}
+        language={language}
+        t={t}
+        canQuickPlay={!isOnlineMatch && !(activeTab === 'play' && rulesModalModeId === effectiveModeId)}
+        onClose={() => setRulesModalModeId(null)}
+        onPlayMode={(modeId) => handleSelectModeAndStart(modeId)}
+      />
 
       {/* Mobile Fixed Bottom Navigation */}
       <MobileBottomNav

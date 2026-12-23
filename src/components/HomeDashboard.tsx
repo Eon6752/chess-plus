@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, HelpCircle } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
 import { BOT_PROFILES, GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
@@ -15,6 +15,7 @@ interface HomeDashboardProps {
   onNavigate: (tab: WorkspaceTab) => void;
   onQuickPlayWithBot: (botId: string) => void;
   onQuickPlayMode: (modeId: GameModeId) => void;
+  onShowModeRules: (modeId: GameModeId) => void;
   onQuickLoadFen: (fen: string, targetTab: 'play' | 'analysis') => boolean;
 }
 
@@ -29,6 +30,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onNavigate,
   onQuickPlayWithBot,
   onQuickPlayMode,
+  onShowModeRules,
   onQuickLoadFen,
 }) => {
   const palette = BOARD_THEMES[boardTheme];
@@ -335,16 +337,18 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </button>
             </div>
 
-            {/* Pill Action Buttons with Circular Arrow Badges (Ref 3 signature pattern!) */}
+            {/* Pill Action Buttons with Rules Hint (?) and Circular Arrow Badges */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {GAME_MODES.filter((m) => m.id !== 'standard').map((mode) => (
-                <button
+                <div
                   key={mode.id}
-                  type="button"
-                  onClick={() => onQuickPlayMode(mode.id)}
-                  className="group flex items-center justify-between gap-3 pl-4 pr-2 py-2 rounded-full bg-white text-[#111218] hover:bg-[#F7F6FE] dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:bg-white/[0.11] dark:border dark:border-white/[0.08] transition shadow-sm"
+                  className="group flex items-center justify-between gap-2 pl-4 pr-2 py-1.5 rounded-full bg-white text-[#111218] hover:bg-[#F7F6FE] dark:bg-white/[0.06] dark:text-zinc-100 dark:hover:bg-white/[0.11] dark:border dark:border-white/[0.08] transition shadow-sm"
                 >
-                  <span className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onQuickPlayMode(mode.id)}
+                    className="flex-1 flex items-center gap-2 min-w-0 py-0.5 text-left"
+                  >
                     <span className="text-xs sm:text-[13px] font-semibold truncate">
                       {mode.name[language]}
                     </span>
@@ -353,11 +357,31 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         {mode.badge[language]}
                       </span>
                     )}
-                  </span>
-                  <span className="w-7 h-7 rounded-full bg-[#D2F66A] dark:bg-[#CBB7FF]/15 text-[#111218] dark:text-[#CBB7FF] flex items-center justify-center shrink-0 group-hover:translate-x-0.5 transition-transform">
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </button>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onShowModeRules(mode.id);
+                      }}
+                      title={t.modesView.rulesHintTooltip}
+                      aria-label={`${t.modesView.rulesHintTooltip}: ${mode.name[language]}`}
+                      className="w-7 h-7 rounded-full bg-[#EFEDFC] hover:bg-[#5B4FE0] text-[#5B4FE0] hover:text-white dark:bg-white/[0.08] dark:hover:bg-[#CBB7FF]/25 dark:text-zinc-300 dark:hover:text-[#CBB7FF] flex items-center justify-center transition"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickPlayMode(mode.id)}
+                      aria-label={mode.name[language]}
+                      className="w-7 h-7 rounded-full bg-[#D2F66A] dark:bg-[#CBB7FF]/15 text-[#111218] dark:text-[#CBB7FF] flex items-center justify-center group-hover:translate-x-0.5 transition-transform"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
           </div>

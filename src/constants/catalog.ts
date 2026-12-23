@@ -156,6 +156,22 @@ export const GAME_MODES: GameModeDefinition[] = [
       ru: 'Полные правила ФИДЕ: рокировки, взятие на проходе, превращение пешек и запуск с любой позиции из редактора.',
       en: 'Full FIDE rules: castling, en passant, promotion, plus instant launch from any modeled editor position.',
     },
+    winCondition: {
+      ru: 'Поставьте мат королю соперника',
+      en: 'Checkmate the opponent’s King',
+    },
+    rules: {
+      ru: [
+        'Действуют полные классические правила ФИДЕ, включая рокировку, взятие на проходе и превращение пешек.',
+        'Короля нельзя оставлять под шахом — любой ход обязан защищать короля от угрозы.',
+        'Поддерживается запуск партии с любой смоделированной расстановки из Редактора позиций.',
+      ],
+      en: [
+        'Full FIDE chess rules apply, including castling, en passant, and pawn promotion.',
+        'You may never leave your King in check; every legal move must keep your King safe.',
+        'Supports launching matches from any custom board setup built in the Position Editor.',
+      ],
+    },
   },
   {
     id: 'fog-of-war',
@@ -170,6 +186,22 @@ export const GAME_MODES: GameModeDefinition[] = [
       ru: 'Видны только свои фигуры и битые/доступные клетки. Шахов и мата нет — чтобы победить, нужно выследить и съесть короля соперника!',
       en: 'Only your pieces and attacked/reachable squares are visible. No check or checkmate — hunt down and capture the enemy King to win!',
     },
+    winCondition: {
+      ru: 'Выследите и съешьте короля соперника',
+      en: 'Hunt down and capture the enemy King',
+    },
+    rules: {
+      ru: [
+        'Вы видите только свои фигуры и клетки, на которые они могут пойти или которые они бьют. Остальная доска скрыта туманом.',
+        'Правил шаха и мата нет: король может пойти под бой и его можно просто съесть как обычную фигуру.',
+        'Ходы соперника в ленте скрыты до конца партии — после победы или поражения туман рассеивается полностью.',
+      ],
+      en: [
+        'You only see your own pieces and the squares they can move to or attack. The rest of the board is hidden in fog.',
+        'There is no check or checkmate: Kings can move into danger and must be captured directly to end the game.',
+        'Opponent moves stay hidden in the move list until the game ends, when the entire board is revealed.',
+      ],
+    },
   },
   {
     id: 'king-of-the-hill',
@@ -182,6 +214,22 @@ export const GAME_MODES: GameModeDefinition[] = [
     description: {
       ru: 'Особая зона в центре: поставьте мат или проведите своего короля на одну из четырёх центральных клеток (d4, e4, d5, e5).',
       en: 'Center hill zone: win by checkmate OR by bringing your King legally onto one of the four central squares (d4, e4, d5, e5).',
+    },
+    winCondition: {
+      ru: 'Поставьте мат ИЛИ заведите короля на d4, e4, d5, e5',
+      en: 'Checkmate OR move your King onto d4, e4, d5, or e5',
+    },
+    rules: {
+      ru: [
+        'Четыре центральные клетки (d4, e4, d5, e5) образуют «вершину горы» и подсвечены на доске.',
+        'Первый игрок, который легально приведёт своего короля на любую из этих клеток, мгновенно побеждает.',
+        'Классические правила шаха и мата сохраняются — нельзя встать королём в центр под бой.',
+      ],
+      en: [
+        'The four central squares (d4, e4, d5, e5) form the Hill and are highlighted directly on the board.',
+        'The first player to legally step their King onto any of those four squares wins immediately.',
+        'Standard check and checkmate rules still apply — your King cannot step onto an attacked center square.',
+      ],
     },
   },
   {
@@ -196,6 +244,22 @@ export const GAME_MODES: GameModeDefinition[] = [
       ru: 'Динамичный атакующий режим со счётчиком шахов: побеждает тот, кто первым объявит 3 шаха королю соперника (или поставит мат).',
       en: 'Fast-paced tactical mode with a live check counter: deliver 3 checks to the enemy King (or checkmate) to win immediately.',
     },
+    winCondition: {
+      ru: 'Объявите 3 шаха королю соперника (или поставьте мат)',
+      en: 'Deliver 3 checks to the enemy King (or checkmate)',
+    },
+    rules: {
+      ru: [
+        'Каждый объявленный шах сопернику увеличивает ваш счётчик (0/3 → 3/3) возле имени игрока.',
+        'Как только вы объявляете третий шах, партия мгновенно завершается вашей победой.',
+        'Двойной шах за один ход считается как 1 шах. Классический мат также приносит победу.',
+      ],
+      en: [
+        'Every check you deliver increments your live check counter (0/3 → 3/3) next to the player bar.',
+        'As soon as you land the 3rd check, the match ends immediately in your victory.',
+        'A double check on a single move counts as 1 check. Standard checkmate also wins.',
+      ],
+    },
   },
   {
     id: 'chess960',
@@ -208,6 +272,22 @@ export const GAME_MODES: GameModeDefinition[] = [
     description: {
       ru: 'Случайная симметричная расстановка фигур первого ряда при каждой новой партии — чистая тактика без заученных дебютов.',
       en: 'Randomized symmetric back-rank setup generated on every new match — pure calculation without memorized openings.',
+    },
+    winCondition: {
+      ru: 'Поставьте мат королю соперника',
+      en: 'Checkmate the opponent’s King',
+    },
+    rules: {
+      ru: [
+        'Перед каждой партией фигуры 1-й и 8-й горизонталей расставляются случайно, но симметрично для обоих игроков.',
+        'Слоны всегда стоят на полях разного цвета, а король — строго между двумя ладьями.',
+        'Заученные дебюты не работают: игра с первого хода строится на чистом расчёте и тактике.',
+      ],
+      en: [
+        'Before every game, pieces on the 1st and 8th ranks are shuffled randomly and mirrored identically for both sides.',
+        'Bishops always start on opposite-colored squares, and the King is always placed somewhere between the two Rooks.',
+        'Opening memorization goes out the window — every game is pure calculation from move one.',
+      ],
     },
   },
 ];

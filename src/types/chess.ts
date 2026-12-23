@@ -108,6 +108,8 @@ export interface GameModeDefinition {
   iconName: 'crown' | 'eye-off' | 'sparkles' | 'flame' | 'shuffle' | 'layers';
   name: Record<Language, string>;
   description: Record<Language, string>;
+  winCondition: Record<Language, string>;
+  rules: Record<Language, string[]>;
 }
 
 // ================= ONLINE MULTIPLAYER & AUTH TYPES =================

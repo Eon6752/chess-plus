@@ -4,6 +4,7 @@ import {
   Compass,
   Copy,
   Globe,
+  HelpCircle,
   Link2,
   Loader2,
   LogOut,
@@ -54,6 +55,7 @@ interface OnlineLobbyProps {
   onChangeLobbyColorPref: (pref: ColorPreference) => void;
   lobbyModeId: GameModeId;
   onChangeLobbyModeId: (modeId: GameModeId) => void;
+  onShowModeRules: (modeId: GameModeId) => void;
   customLobbyFen: string;
   onResetCustomLobbyFen: () => void;
   onNavigate: (tab: WorkspaceTab) => void;
@@ -82,6 +84,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   onChangeLobbyColorPref,
   lobbyModeId,
   onChangeLobbyModeId,
+  onShowModeRules,
   customLobbyFen,
   onResetCustomLobbyFen,
   onNavigate,
@@ -425,7 +428,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                 <Compass className="w-3.5 h-3.5" />
                 {t.online.modePrefLabel}:
               </span>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {GAME_MODES.map((m) => {
                   const active = lobbyModeId === m.id;
                   return (
@@ -435,14 +438,24 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                       onClick={() => onChangeLobbyModeId(m.id)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
                         active
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
-                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                          ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A] shadow-sm'
+                          : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-white/[0.12]'
                       }`}
                     >
                       {m.name[language]}
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => onShowModeRules(lobbyModeId)}
+                  title={t.modesView.rulesHintTooltip}
+                  aria-label={t.modesView.rulesHintTooltip}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.07] dark:text-[#CBB7FF] dark:hover:bg-[#CBB7FF]/20 transition"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{t.modesView.rulesHintTooltip}</span>
+                </button>
               </div>
             </div>
 
