@@ -12,6 +12,7 @@ import {
   Copy,
   Crown,
   Eraser,
+  EyeOff,
   Flag,
   Flame,
   Globe,
@@ -32,6 +33,7 @@ import {
   BotProfile,
   EditorTool,
   GameModeDefinition,
+  GameModeId,
   GameReviewSummary,
   Language,
   LiveEvalResult,
@@ -98,8 +100,8 @@ interface RightPanelProps {
   onAnalyzeFromEditorPosition: () => void;
 
   // Modes tab props
-  selectedModeId: string;
-  onSelectMode: (modeId: string) => void;
+  selectedModeId: GameModeId;
+  onSelectMode: (modeId: GameModeId) => void;
 }
 
 const PIECE_ORDER: PieceRole[] = ['k', 'q', 'r', 'b', 'n', 'p'];
@@ -118,6 +120,8 @@ function renderModeIcon(iconName: GameModeDefinition['iconName']) {
   switch (iconName) {
     case 'crown':
       return <Crown className="w-4 h-4" />;
+    case 'eye-off':
+      return <EyeOff className="w-4 h-4" />;
     case 'shuffle':
       return <Shuffle className="w-4 h-4" />;
     case 'sparkles':
@@ -1271,9 +1275,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       >
                         {renderModeIcon(mode.iconName)}
                       </div>
-                      <span className="text-sm font-semibold">
-                        {mode.name[language]}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">
+                          {mode.name[language]}
+                        </span>
+                        {mode.badge && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                            {mode.badge[language]}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {mode.available ? (

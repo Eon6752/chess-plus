@@ -87,6 +87,19 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => onSelectTab('modes')}
+            aria-label={t.nav.modes}
+            className={`w-8 h-8 flex items-center justify-center rounded-lg ${
+              activeTab === 'modes'
+                ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
+                : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200'
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => onSelectTab('online')}
             className="flex items-center gap-1 px-2 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800/80 text-xs font-semibold text-zinc-700 dark:text-zinc-200 max-w-[110px]"
           >

@@ -3,15 +3,19 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
+  Compass,
+  EyeOff,
+  Flame,
   Globe,
+  Shuffle,
   SlidersHorizontal,
   Sparkles,
   Swords,
 } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
-import { BOT_PROFILES } from '../constants/catalog';
+import { BOT_PROFILES, GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
-import { BoardThemeId, Language, WorkspaceTab } from '../types/chess';
+import { BoardThemeId, GameModeId, Language, WorkspaceTab } from '../types/chess';
 import { FILES, isPlayableStandardFen, parseFenToEditor, RANKS } from '../utils/fenEditor';
 import { PieceSvg } from './ChessPieces';
 
@@ -22,6 +26,7 @@ interface HomeDashboardProps {
   selectedBotId: string;
   onNavigate: (tab: WorkspaceTab) => void;
   onQuickPlayWithBot: (botId: string) => void;
+  onQuickPlayMode: (modeId: GameModeId) => void;
   onQuickLoadFen: (fen: string, targetTab: 'play' | 'analysis') => boolean;
 }
 
@@ -35,6 +40,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   selectedBotId,
   onNavigate,
   onQuickPlayWithBot,
+  onQuickPlayMode,
   onQuickLoadFen,
 }) => {
   const palette = BOARD_THEMES[boardTheme];
@@ -276,6 +282,60 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <ArrowRight className="w-3.5 h-3.5" />
             </div>
           </button>
+        </div>
+
+        {/* ================= CUSTOM GAME MODES SHOWCASE (Fog of War, KOTH, 3-Check, 960) ================= */}
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/80 p-4 sm:p-5 space-y-3 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-rose-500" />
+              <h3 className="text-xs sm:text-sm font-semibold">
+                {t.modesView.title}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('modes')}
+              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+            >
+              {t.nav.modes} →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {GAME_MODES.filter((m) => m.id !== 'standard').map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => onQuickPlayMode(mode.id)}
+                className="text-left rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/50 hover:border-zinc-400 dark:hover:border-zinc-700 p-3 transition flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      {mode.id === 'fog-of-war' && <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
+                      {mode.id === 'king-of-the-hill' && <Sparkles className="w-3.5 h-3.5 text-amber-500" />}
+                      {mode.id === 'three-check' && <Flame className="w-3.5 h-3.5 text-orange-500" />}
+                      {mode.id === 'chess960' && <Shuffle className="w-3.5 h-3.5 text-indigo-500" />}
+                      {mode.name[language]}
+                    </span>
+                    {mode.badge && (
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                        {mode.badge[language]}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug line-clamp-2">
+                    {mode.description[language]}
+                  </p>
+                </div>
+
+                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+                  {t.home.playVsThisBot} →
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* ================= QUICK BOT LINEUP & FEN LAUNCHER ================= */}

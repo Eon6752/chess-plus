@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { BarChart3, RotateCcw, X } from 'lucide-react';
+import { BarChart3, CloudFog, Crown, RotateCcw, X } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
 import {
   AnnotationColor,
@@ -14,6 +14,7 @@ import {
 } from '../types/chess';
 import { CLASSIFICATION_META } from '../utils/analysisEngine';
 import { FILES, RANKS } from '../utils/fenEditor';
+import { HILL_SQUARES } from '../utils/variantEngine';
 import { PieceSvg } from './ChessPieces';
 
 interface ChessBoardProps {
@@ -35,6 +36,8 @@ interface ChessBoardProps {
     onDismiss: () => void;
   } | null;
   kingInCheckSquare: string | null;
+  visibleSquares?: Set<string> | null;
+  showHillZones?: boolean;
   disabled?: boolean;
   promotionTitle: string;
   arrows: BoardArrow[];
@@ -81,6 +84,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   moveBadge = null,
   postGameModal = null,
   kingInCheckSquare,
+  visibleSquares = null,
+  showHillZones = false,
   disabled = false,
   promotionTitle,
   arrows,
@@ -401,12 +406,20 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const square = `${file}${rank}`;
             const isLight = (rowIdx + colIdx) % 2 === 0;
             const piece = pieces[square];
-            const isSelected = !isEditorMode && selectedSquare === square;
+            const isFogged = Boolean(
+              !isEditorMode && visibleSquares && !visibleSquares.has(square)
+            );
+            const isHillZone = Boolean(
+              !isEditorMode && showHillZones && HILL_SQUARES.has(square)
+            );
+            const visiblePiece = isFogged ? undefined : piece;
+            const isSelected = !isEditorMode && !isFogged && selectedSquare === square;
             const isLastMove =
               !isEditorMode &&
+              !isFogged &&
               lastMove &&
               (lastMove.from === square || lastMove.to === square);
-            const isCheckSq = !isEditorMode && kingInCheckSquare === square;
+            const isCheckSq = !isEditorMode && !isFogged && kingInCheckSquare === square;
             const targetInfo = !isEditorMode ? targetMap.get(square) : undefined;
             const annotationColor = highlightMap.get(square);
             const isDraggingOrigin = Boolean(
@@ -415,9 +428,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
             const shouldAnimate =
               !isEditorMode &&
+              !isFogged &&
               lastMove &&
               lastMove.to === square &&
-              !isDraggingOrigin;
+              !isDraggingOrigin &&
+              (!visibleSquares || visibleSquares.has(lastMove.from));
 
             const badgeForSquare =
               !isEditorMode && moveBadge && moveBadge.square === square
@@ -443,7 +458,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     ? editorTool.kind === 'trash'
                       ? 'cursor-crosshair'
                       : 'cursor-pointer'
-                    : piece && legalTargetsByFrom[square]?.length
+                    : visiblePiece && legalTargetsByFrom[square]?.length
                     ? 'cursor-grab active:cursor-grabbing'
                     : targetInfo
                     ? 'cursor-pointer'
@@ -480,6 +495,15 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   />
                 )}
 
+                {/* King of the Hill central zone marker */}
+                {isHillZone && !isFogged && (
+                  <div className="absolute inset-0 pointer-events-none ring-inset ring-2 ring-amber-500/55 bg-amber-400/15 flex items-center justify-center">
+                    {!visiblePiece && (
+                      <Crown className="w-3.5 h-3.5 text-amber-700/35 dark:text-amber-300/35" />
+                    )}
+                  </div>
+                )}
+
                 {isCheckSq && (
                   <div
                     className="absolute inset-0 pointer-events-none"
@@ -490,12 +514,30 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   />
                 )}
 
+                {/* Fog of War Dark Atmospheric Cloud Overlay */}
+                {isFogged && (
+                  <div
+                    className="absolute inset-0 pointer-events-none z-10 flex items-center justify-center transition-opacity duration-200"
+                    style={{
+                      background: isLight
+                        ? 'linear-gradient(135deg, rgba(24,24,27,0.74) 0%, rgba(39,39,42,0.82) 100%)'
+                        : 'linear-gradient(135deg, rgba(9,9,11,0.80) 0%, rgba(24,24,27,0.88) 100%)',
+                    }}
+                  >
+                    <CloudFog className="w-4 h-4 text-zinc-400/20" />
+                  </div>
+                )}
+
                 {colIdx === 0 && (
                   <span
                     style={{
-                      color: isLight ? palette.coordOnLight : palette.coordOnDark,
+                      color: isFogged
+                        ? 'rgba(161, 161, 170, 0.55)'
+                        : isLight
+                        ? palette.coordOnLight
+                        : palette.coordOnDark,
                     }}
-                    className="absolute top-1 left-1.5 text-[10px] sm:text-[11px] font-semibold leading-none pointer-events-none opacity-85"
+                    className="absolute top-1 left-1.5 z-20 text-[10px] sm:text-[11px] font-semibold leading-none pointer-events-none opacity-85"
                   >
                     {rank}
                   </span>
@@ -504,15 +546,19 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {rowIdx === 7 && (
                   <span
                     style={{
-                      color: isLight ? palette.coordOnLight : palette.coordOnDark,
+                      color: isFogged
+                        ? 'rgba(161, 161, 170, 0.55)'
+                        : isLight
+                        ? palette.coordOnLight
+                        : palette.coordOnDark,
                     }}
-                    className="absolute bottom-1 right-1.5 text-[10px] sm:text-[11px] font-semibold leading-none pointer-events-none opacity-85"
+                    className="absolute bottom-1 right-1.5 z-20 text-[10px] sm:text-[11px] font-semibold leading-none pointer-events-none opacity-85"
                   >
                     {file}
                   </span>
                 )}
 
-                {piece && (
+                {visiblePiece && (
                   <div
                     key={shouldAnimate ? `${square}-${lastMove?.key}` : square}
                     style={shouldAnimate ? getSlideStyle(square) : undefined}
@@ -520,7 +566,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                       isDraggingOrigin ? 'opacity-25 scale-95' : ''
                     } ${shouldAnimate ? 'animate-piece-move' : ''}`}
                   >
-                    <PieceSvg piece={piece} />
+                    <PieceSvg piece={visiblePiece} />
                   </div>
                 )}
 
@@ -535,11 +581,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 )}
 
                 {targetInfo && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                    {targetInfo.isCapture || piece ? (
-                      <div className="w-[84%] h-[84%] rounded-full border-[5px] border-black/20 dark:border-black/30" />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                    {targetInfo.isCapture || visiblePiece ? (
+                      <div className="w-[84%] h-[84%] rounded-full border-[5px] border-black/25 dark:border-black/35" />
                     ) : (
-                      <div className="w-[28%] h-[28%] rounded-full bg-black/20 dark:bg-black/28" />
+                      <div className="w-[28%] h-[28%] rounded-full bg-black/25 dark:bg-black/32" />
                     )}
                   </div>
                 )}

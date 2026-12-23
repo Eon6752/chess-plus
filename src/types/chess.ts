@@ -94,11 +94,18 @@ export interface BotProfile {
   description: Record<Language, string>;
 }
 
+export type GameModeId =
+  | 'standard'
+  | 'fog-of-war'
+  | 'king-of-the-hill'
+  | 'three-check'
+  | 'chess960';
+
 export interface GameModeDefinition {
-  id: string;
+  id: GameModeId;
   available: boolean;
   badge?: Record<Language, string>;
-  iconName: 'crown' | 'sparkles' | 'flame' | 'shuffle' | 'shield' | 'layers';
+  iconName: 'crown' | 'eye-off' | 'sparkles' | 'flame' | 'shuffle' | 'layers';
   name: Record<Language, string>;
   description: Record<Language, string>;
 }
@@ -128,11 +135,14 @@ export interface SerializedMove {
   to: string;
   promotion?: PieceRole;
   san: string;
+  captured?: PieceRole;
+  flags?: string;
 }
 
 export interface OnlineGameRow {
   id: string;
   room_code: string | null;
+  mode_id?: GameModeId;
   creator_id: string;
   white_id: string | null;
   black_id: string | null;
@@ -152,6 +162,7 @@ export interface OnlineGameRow {
 
 export interface ChallengeRow {
   id: string;
+  mode_id?: GameModeId;
   from_user_id: string;
   from_username: string;
   from_elo: number;

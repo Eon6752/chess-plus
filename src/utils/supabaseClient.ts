@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import {
   ChallengeRow,
   ColorPreference,
+  GameModeId,
   OnlineGameRow,
   PieceColor,
   SerializedMove,
@@ -163,7 +164,8 @@ export function buildRoomInviteUrl(roomCode: string): string {
 export async function createInviteRoom(
   creator: UserProfile,
   colorPref: ColorPreference,
-  startFen: string = STANDARD_START_FEN
+  startFen: string = STANDARD_START_FEN,
+  modeId: GameModeId = 'standard'
 ): Promise<OnlineGameRow> {
   const creatorColor: PieceColor =
     colorPref === 'random'
@@ -177,6 +179,7 @@ export async function createInviteRoom(
 
   const insertPayload = {
     room_code: roomCode,
+    mode_id: modeId,
     creator_id: creator.id,
     white_id: creatorColor === 'w' ? creator.id : null,
     black_id: creatorColor === 'b' ? creator.id : null,
@@ -261,12 +264,14 @@ export async function sendChallenge(
   fromProfile: UserProfile,
   toUser: { userId: string; username: string },
   colorPref: ColorPreference,
-  startFen: string = STANDARD_START_FEN
+  startFen: string = STANDARD_START_FEN,
+  modeId: GameModeId = 'standard'
 ): Promise<ChallengeRow> {
-  const isCustom = startFen.trim() !== STANDARD_START_FEN;
+  const isCustom = modeId !== 'chess960' && startFen.trim() !== STANDARD_START_FEN;
   const { data, error } = await supabase
     .from('challenges')
     .insert({
+      mode_id: modeId,
       from_user_id: fromProfile.id,
       from_username: fromProfile.username,
       from_elo: fromProfile.elo,
@@ -312,6 +317,7 @@ export async function acceptChallengeAndCreateGame(
   const { data: game, error: gameErr } = await supabase
     .from('online_games')
     .insert({
+      mode_id: challenge.mode_id || 'standard',
       creator_id: acceptor.id,
       white_id: whiteId,
       black_id: blackId,

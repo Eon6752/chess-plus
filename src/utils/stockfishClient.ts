@@ -461,11 +461,16 @@ export async function runStockfishGameReview(
     if (isCancelled()) return null;
     const raw = rawMoves[i];
     const fenBefore = game.fen();
-    const executed = game.move({
-      from: raw.from,
-      to: raw.to,
-      promotion: raw.promotion,
-    });
+    let executed: Move | null = null;
+    try {
+      executed = game.move({
+        from: raw.from,
+        to: raw.to,
+        promotion: raw.promotion,
+      });
+    } catch {
+      executed = null;
+    }
     if (!executed) break;
 
     const mover: PieceColor = executed.color;

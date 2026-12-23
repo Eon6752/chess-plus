@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Chess, Move } from 'chess.js';
+import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { ArrowLeftRight, Eraser, Info, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeftRight, Compass, Eraser, Flame, Info, SlidersHorizontal } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
@@ -10,7 +10,7 @@ import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import { RightPanel } from './components/RightPanel';
-import { BOT_PROFILES } from './constants/catalog';
+import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
 import { translations } from './i18n/translations';
 import {
   BoardArrow,
@@ -19,6 +19,7 @@ import {
   ChallengeRow,
   ColorPreference,
   EditorTool,
+  GameModeId,
   GameReviewSummary,
   HighlightedSquare,
   Language,
@@ -57,6 +58,18 @@ import {
   supabase,
   updateChallengeStatus,
 } from './utils/supabaseClient';
+import {
+  checkKingOfTheHillWinner,
+  checkMissingKingWinner,
+  computeFogVisibleSquares,
+  countChecksDelivered,
+  executeFogMove,
+  generateChess960Fen,
+  generateFogLegalMoves,
+  parsePseudoFen,
+  pickFogBotMove,
+  pickVariantBotMove,
+} from './utils/variantEngine';
 import type { WorkerRequest, WorkerResponse } from './workers/analysis.worker';
 
 const STOCKFISH_BOT_CONFIG: Record<
@@ -127,6 +140,57 @@ function computeMaterialAndCaptures(pieces: Record<string, BoardPiece>) {
   };
 }
 
+function replayMovesForMode(
+  initialFen: string,
+  moves: SerializedMove[],
+  mode: GameModeId
+): { fens: string[]; validMoves: SerializedMove[] } {
+  const fens = [initialFen];
+  const validMoves: SerializedMove[] = [];
+
+  if (mode === 'fog-of-war') {
+    let curFen = initialFen;
+    for (const m of moves) {
+      const res = executeFogMove(curFen, m.from, m.to, m.promotion);
+      if (!res) break;
+      curFen = res.nextFen;
+      fens.push(curFen);
+      validMoves.push({
+        from: res.move.from,
+        to: res.move.to,
+        promotion: res.move.promotion,
+        san: res.move.san,
+        captured: res.move.captured,
+      });
+    }
+    return { fens, validMoves };
+  }
+
+  const g = new Chess(initialFen);
+  for (const m of moves) {
+    try {
+      const res = g.move({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion || 'q',
+      });
+      if (!res) break;
+      fens.push(g.fen());
+      validMoves.push({
+        from: res.from,
+        to: res.to,
+        promotion: res.promotion,
+        san: res.san,
+        captured: res.captured,
+        flags: res.flags,
+      });
+    } catch {
+      break;
+    }
+  }
+  return { fens, validMoves };
+}
+
 export const App: React.FC = () => {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('chessplus_theme');
@@ -147,7 +211,6 @@ export const App: React.FC = () => {
     return localStorage.getItem('chessplus_sound') !== 'off';
   });
 
-  // Detect ?room=CODE invite URL parameter on initial load
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('room');
@@ -160,7 +223,7 @@ export const App: React.FC = () => {
   });
 
   const [selectedBotId, setSelectedBotId] = useState<string>('tactical-club');
-  const [selectedModeId, setSelectedModeId] = useState<string>('standard');
+  const [selectedModeId, setSelectedModeId] = useState<GameModeId>('standard');
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
@@ -174,18 +237,18 @@ export const App: React.FC = () => {
   const [waitingRoom, setWaitingRoom] = useState<OnlineGameRow | null>(null);
   const [activeOnlineGame, setActiveOnlineGame] = useState<OnlineGameRow | null>(null);
   const [lobbyColorPref, setLobbyColorPref] = useState<ColorPreference>('random');
+  const [lobbyModeId, setLobbyModeId] = useState<GameModeId>('standard');
   const [customLobbyFen, setCustomLobbyFen] = useState<string>(STANDARD_START_FEN);
 
   const lobbyChannelRef = useRef<RealtimeChannel | null>(null);
   const gameChannelRef = useRef<RealtimeChannel | null>(null);
   const appliedOnlinePlyRef = useRef<number>(0);
 
-  // ================= CHESS BOARD & ENGINE STATE =================
-  const gameRef = useRef<Chess>(new Chess(STANDARD_START_FEN));
+  // ================= UNIFIED GAME STATE (Standard + Custom Variants) =================
   const [startFen, setStartFen] = useState<string>(STANDARD_START_FEN);
   const [isCustomStartPosition, setIsCustomStartPosition] = useState<boolean>(false);
   const [fensByPly, setFensByPly] = useState<string[]>([STANDARD_START_FEN]);
-  const [verboseMoves, setVerboseMoves] = useState<Move[]>([]);
+  const [serializedMoves, setSerializedMoves] = useState<SerializedMove[]>([]);
   const [activePly, setActivePly] = useState<number>(0);
   const [resignedSide, setResignedSide] = useState<PieceColor | null>(null);
   const [postGameModalDismissed, setPostGameModalDismissed] = useState<boolean>(false);
@@ -236,6 +299,14 @@ export const App: React.FC = () => {
   );
 
   const isOnlineMatch = Boolean(activeOnlineGame);
+  const effectiveModeId: GameModeId = activeOnlineGame
+    ? activeOnlineGame.mode_id || 'standard'
+    : selectedModeId;
+
+  const activeModeDef = useMemo(
+    () => GAME_MODES.find((m) => m.id === effectiveModeId) || GAME_MODES[0],
+    [effectiveModeId]
+  );
 
   // Initialize Workers
   useEffect(() => {
@@ -284,7 +355,7 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Restore Supabase Auth session on mount
+  // Restore Supabase Auth session
   useEffect(() => {
     let mounted = true;
     supabase.auth.getSession().then(async ({ data }) => {
@@ -338,56 +409,40 @@ export const App: React.FC = () => {
         setActivePly((p) => Math.max(0, p - 1));
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setActivePly((p) => Math.min(verboseMoves.length, p + 1));
+        setActivePly((p) => Math.min(serializedMoves.length, p + 1));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, verboseMoves.length]);
+  }, [activeTab, serializedMoves.length]);
 
-  const playSoundForMove = useCallback((game: Chess, flags: string, captured?: string) => {
-    if (game.isGameOver()) {
-      soundEngine.play('gameOver');
-    } else if (game.inCheck()) {
-      soundEngine.play('check');
-    } else if (flags.includes('k') || flags.includes('q')) {
-      soundEngine.play('castle');
-    } else if (captured || flags.includes('e')) {
-      soundEngine.play('capture');
-    } else {
-      soundEngine.play('move');
-    }
-  }, []);
+  const playSoundForEvent = useCallback(
+    (opts: { isOver: boolean; isCheck: boolean; isCastle: boolean; isCapture: boolean }) => {
+      if (opts.isOver) soundEngine.play('gameOver');
+      else if (opts.isCheck) soundEngine.play('check');
+      else if (opts.isCastle) soundEngine.play('castle');
+      else if (opts.isCapture) soundEngine.play('capture');
+      else soundEngine.play('move');
+    },
+    []
+  );
 
-  // Enter an active online game onto the chessboard
+  // Enter an active online game onto the chessboard (respecting its custom mode_id!)
   const enterOnlineMatch = useCallback(
     (onlineGame: OnlineGameRow, currentProfile: UserProfile) => {
       const myCol: PieceColor = onlineGame.white_id === currentProfile.id ? 'w' : 'b';
-      const rebuilt = new Chess(onlineGame.start_fen);
-      const fens = [onlineGame.start_fen];
-      const movesArray = Array.isArray(onlineGame.moves_json) ? onlineGame.moves_json : [];
+      const mode: GameModeId = onlineGame.mode_id || 'standard';
+      const rawMoves = Array.isArray(onlineGame.moves_json) ? onlineGame.moves_json : [];
+      const { fens, validMoves } = replayMovesForMode(onlineGame.start_fen, rawMoves, mode);
 
-      for (const m of movesArray) {
-        try {
-          const res = rebuilt.move({
-            from: m.from,
-            to: m.to,
-            promotion: m.promotion || 'q',
-          });
-          if (res) fens.push(rebuilt.fen());
-        } catch {
-          break;
-        }
-      }
-
-      const hist = rebuilt.history({ verbose: true });
-      gameRef.current = rebuilt;
-      appliedOnlinePlyRef.current = hist.length;
+      appliedOnlinePlyRef.current = validMoves.length;
       setStartFen(onlineGame.start_fen);
-      setIsCustomStartPosition(onlineGame.start_fen !== STANDARD_START_FEN);
-      setVerboseMoves(hist);
+      setIsCustomStartPosition(
+        mode !== 'chess960' && onlineGame.start_fen !== STANDARD_START_FEN
+      );
+      setSerializedMoves(validMoves);
       setFensByPly(fens);
-      setActivePly(hist.length);
+      setActivePly(validMoves.length);
       setPlayerColor(myCol);
       setOrientation(myCol);
       setUserArrows([]);
@@ -416,7 +471,6 @@ export const App: React.FC = () => {
     const code = pendingInviteCode;
     setPendingInviteCode(null);
 
-    // Clean ?room= from URL bar
     const cleanUrl = new URL(window.location.href);
     cleanUrl.searchParams.delete('room');
     window.history.replaceState({}, '', cleanUrl.toString());
@@ -539,7 +593,6 @@ export const App: React.FC = () => {
     };
   }, [profile?.id, profile?.username, profile?.elo, profile?.is_guest, enterOnlineMatch]);
 
-  // Update presence status ('available' vs 'playing') when activeOnlineGame changes
   useEffect(() => {
     if (!profile || !lobbyChannelRef.current) return;
     const isPlayingNow = activeOnlineGame?.status === 'active';
@@ -555,7 +608,6 @@ export const App: React.FC = () => {
       .catch(() => {});
   }, [activeOnlineGame?.status, profile]);
 
-  // Watch waiting invite room so Creator jumps onto the board as soon as Friend joins!
   useEffect(() => {
     if (!waitingRoom || !profile) return;
     const roomChan = supabase
@@ -582,10 +634,11 @@ export const App: React.FC = () => {
     };
   }, [waitingRoom?.id, profile, enterOnlineMatch]);
 
-  // Active Online Game Real-Time Move & Resign Synchronization (<50ms Broadcast + Postgres fallback!)
+  // Active Online Game Real-Time Move & Resign Sync (Supports Fog of War & all custom modes!)
   useEffect(() => {
     if (!activeOnlineGame || !profile) return;
     const gameId = activeOnlineGame.id;
+    const mode: GameModeId = activeOnlineGame.mode_id || 'standard';
 
     const applyIncomingMovesState = (
       movesList: SerializedMove[],
@@ -595,35 +648,32 @@ export const App: React.FC = () => {
       resultText: string | null
     ) => {
       if (movesList.length > appliedOnlinePlyRef.current) {
-        const g = gameRef.current;
-        for (let i = appliedOnlinePlyRef.current; i < movesList.length; i++) {
-          const m = movesList[i];
-          try {
-            const executed = g.move({
-              from: m.from,
-              to: m.to,
-              promotion: m.promotion || 'q',
-            });
-            if (executed && i === movesList.length - 1) {
-              playSoundForMove(g, executed.flags, executed.captured);
-            }
-          } catch {
-            break;
-          }
-        }
-
-        const hist = g.history({ verbose: true });
-        appliedOnlinePlyRef.current = hist.length;
-        const temp = new Chess(activeOnlineGame.start_fen);
-        const fens = [activeOnlineGame.start_fen];
-        for (const hm of hist) {
-          temp.move({ from: hm.from, to: hm.to, promotion: hm.promotion });
-          fens.push(temp.fen());
-        }
-        setVerboseMoves(hist);
+        const { fens, validMoves } = replayMovesForMode(
+          activeOnlineGame.start_fen,
+          movesList,
+          mode
+        );
+        appliedOnlinePlyRef.current = validMoves.length;
+        setSerializedMoves(validMoves);
         setFensByPly(fens);
-        setActivePly(hist.length);
-        if (g.isGameOver()) {
+        setActivePly(validMoves.length);
+
+        const lastM = validMoves[validMoves.length - 1];
+        const latestFen = fens[fens.length - 1];
+        const isFinishedNow = nextStatus === 'finished';
+
+        playSoundForEvent({
+          isOver: isFinishedNow,
+          isCheck: mode !== 'fog-of-war' && Boolean(lastM?.san.includes('+')),
+          isCastle: Boolean(lastM?.san.startsWith('O-O')),
+          isCapture: Boolean(lastM?.captured),
+        });
+
+        if (
+          isFinishedNow ||
+          (mode === 'fog-of-war' &&
+            checkMissingKingWinner(parsePseudoFen(latestFen).pieces) !== null)
+        ) {
           setPostGameModalDismissed(false);
         }
       }
@@ -690,200 +740,169 @@ export const App: React.FC = () => {
       supabase.removeChannel(gChan);
       gameChannelRef.current = null;
     };
-  }, [activeOnlineGame?.id, activeOnlineGame?.start_fen, profile?.id, playSoundForMove]);
+  }, [
+    activeOnlineGame?.id,
+    activeOnlineGame?.start_fen,
+    activeOnlineGame?.mode_id,
+    profile?.id,
+    playSoundForEvent,
+  ]);
 
-  const moveHistory = useMemo(() => verboseMoves.map((m) => m.san), [verboseMoves]);
+  const rawSanList = useMemo(() => serializedMoves.map((m) => m.san), [serializedMoves]);
   const gameSignature = useMemo(
-    () => `${startFen}|${moveHistory.join(',')}`,
-    [startFen, moveHistory]
+    () => `${effectiveModeId}|${startFen}|${rawSanList.join(',')}`,
+    [effectiveModeId, startFen, rawSanList]
   );
 
-  // Post-Game Stockfish Review Trigger
-  useEffect(() => {
-    if (activeTab !== 'analysis') return;
-    const sfReview = sfReviewRef.current;
-    const fallbackWorker = workerRef.current;
-
-    if (verboseMoves.length > 0) {
-      if (cachedGameReview && cachedGameReview.signature === gameSignature) {
-        setIsAnalyzing(false);
-        return;
-      }
-
-      const reqId = ++workerReqIdRef.current;
-      setIsAnalyzing(true);
-      setAnalysisProgress({ completed: 0, total: verboseMoves.length });
-
-      const rawMoves = verboseMoves.map((m) => ({
-        from: m.from,
-        to: m.to,
-        promotion: m.promotion,
-      }));
-
-      if (sfReview) {
-        runStockfishGameReview(
-          sfReview,
-          gameSignature,
-          startFen,
-          rawMoves,
-          (completed, total) => {
-            if (workerReqIdRef.current === reqId) {
-              setAnalysisProgress({ completed, total });
-            }
-          },
-          () => workerReqIdRef.current !== reqId
-        )
-          .then((summary) => {
-            if (workerReqIdRef.current === reqId && summary) {
-              setCachedGameReview(summary);
-              setIsAnalyzing(false);
-            }
-          })
-          .catch(() => {
-            if (workerReqIdRef.current === reqId && fallbackWorker) {
-              fallbackWorker.postMessage({
-                type: 'ANALYZE_GAME',
-                requestId: reqId,
-                signature: gameSignature,
-                startFen,
-                moves: rawMoves,
-              } satisfies WorkerRequest);
-            }
-          });
-      } else if (fallbackWorker) {
-        fallbackWorker.postMessage({
-          type: 'ANALYZE_GAME',
-          requestId: reqId,
-          signature: gameSignature,
-          startFen,
-          moves: rawMoves,
-        } satisfies WorkerRequest);
-      }
-    } else {
-      if (singleFenCache[startFen]) {
-        setIsAnalyzing(false);
-        return;
-      }
-      const reqId = ++workerReqIdRef.current;
-      setIsAnalyzing(true);
-      setAnalysisProgress({ completed: 0, total: 1 });
-
-      if (sfReview) {
-        sfReview
-          .evaluatePosition(startFen, 11, 3)
-          .then((res) => {
-            if (workerReqIdRef.current === reqId) {
-              setSingleFenCache((prev) => ({
-                ...prev,
-                [startFen]: {
-                  evalWhiteCp: res.evalWhiteCp,
-                  mateIn: res.mateIn,
-                  bestMoveSan: res.bestMoveSan,
-                  bestMoveFrom: res.bestMoveFrom,
-                  bestMoveTo: res.bestMoveTo,
-                  topLines: res.topLines,
-                },
-              }));
-              setIsAnalyzing(false);
-            }
-          })
-          .catch(() => {
-            if (workerReqIdRef.current === reqId && fallbackWorker) {
-              fallbackWorker.postMessage({
-                type: 'EVAL_SINGLE',
-                requestId: reqId,
-                fen: startFen,
-              } satisfies WorkerRequest);
-            }
-          });
-      }
-    }
-  }, [activeTab, gameSignature, startFen, verboseMoves, cachedGameReview, singleFenCache]);
-
-  const isAtLatestPly = activePly === verboseMoves.length;
-  const viewedFen = fensByPly[activePly] || fensByPly[fensByPly.length - 1] || STANDARD_START_FEN;
+  const isAtLatestPly = activePly === serializedMoves.length;
+  const latestFen = fensByPly[fensByPly.length - 1] || STANDARD_START_FEN;
+  const viewedFen = fensByPly[activePly] || latestFen;
 
   const viewedLastMove = useMemo(() => {
-    if (activePly <= 0 || !verboseMoves[activePly - 1]) return null;
-    const m = verboseMoves[activePly - 1];
+    if (activePly <= 0 || !serializedMoves[activePly - 1]) return null;
+    const m = serializedMoves[activePly - 1];
     return { from: m.from, to: m.to, key: activePly };
-  }, [activePly, verboseMoves]);
+  }, [activePly, serializedMoves]);
 
   const playPieces = useMemo(() => {
-    return parseFenToEditor(viewedFen)?.pieces || {};
+    return parsePseudoFen(viewedFen).pieces;
   }, [viewedFen]);
 
-  const syncFromGameRef = useCallback(() => {
-    const game = gameRef.current;
-    const hist = game.history({ verbose: true });
-    const temp = new Chess(startFen);
-    const fens = [startFen];
-    for (const m of hist) {
-      temp.move({ from: m.from, to: m.to, promotion: m.promotion });
-      fens.push(temp.fen());
-    }
-    setVerboseMoves(hist);
-    setFensByPly(fens);
-    setActivePly(hist.length);
-  }, [startFen]);
+  // Checks delivered counter for Three-Check mode
+  const checksDelivered = useMemo(
+    () => countChecksDelivered(serializedMoves.slice(0, activePly)),
+    [serializedMoves, activePly]
+  );
+  const totalChecksDelivered = useMemo(
+    () => countChecksDelivered(serializedMoves),
+    [serializedMoves]
+  );
 
-  const activeGameReview =
-    cachedGameReview && cachedGameReview.signature === gameSignature
-      ? cachedGameReview
-      : null;
+  // Evaluate Variant Victory & Legal Moves
+  const {
+    legalTargetsByFrom,
+    kingInCheckSquare,
+    statusText,
+    isGameFinished,
+  } = useMemo(() => {
+    const latestPieces = parsePseudoFen(latestFen).pieces;
 
-  const instantCachedEval: LiveEvalResult = useMemo(() => {
-    if (activeTab !== 'analysis') return EMPTY_EVAL;
-    if (activeGameReview && activeGameReview.plyEvals[activePly]) {
-      return activeGameReview.plyEvals[activePly];
-    }
-    if (verboseMoves.length === 0 && singleFenCache[viewedFen]) {
-      return singleFenCache[viewedFen];
-    }
-    return EMPTY_EVAL;
-  }, [activeTab, activeGameReview, activePly, verboseMoves.length, singleFenCache, viewedFen]);
+    // ================= MODE 1: FOG OF WAR (Capture the King, no check restriction!) =================
+    if (effectiveModeId === 'fog-of-war') {
+      const kingWinnerLatest = checkMissingKingWinner(latestPieces);
+      const kingWinnerViewed = checkMissingKingWinner(playPieces);
+      const fogMovesLatest =
+        kingWinnerLatest === null ? generateFogLegalMoves(latestFen) : [];
+      const finished =
+        kingWinnerLatest !== null ||
+        fogMovesLatest.length === 0 ||
+        resignedSide !== null ||
+        activeOnlineGame?.status === 'finished';
 
-  const moveBadge = useMemo(() => {
-    if (activeTab !== 'analysis' || isAnalyzing || !activeGameReview || activePly < 1) {
-      return null;
-    }
-    const rec = activeGameReview.moves[activePly - 1];
-    if (!rec) return null;
-    return { square: rec.to, classification: rec.classification };
-  }, [activeTab, isAnalyzing, activeGameReview, activePly]);
+      const viewedState = parsePseudoFen(viewedFen);
+      const map: Record<
+        string,
+        { to: string; isCapture: boolean; isPromotion: boolean }[]
+      > = {};
 
-  const displayedArrows = useMemo(() => {
-    if (
-      activeTab === 'analysis' &&
-      !isAnalyzing &&
-      showBestMoveArrow &&
-      instantCachedEval.bestMoveFrom &&
-      instantCachedEval.bestMoveTo
-    ) {
-      const engineArrow: BoardArrow = {
-        from: instantCachedEval.bestMoveFrom,
-        to: instantCachedEval.bestMoveTo,
-        color: 'engine',
+      const mustMatchPlayerColor =
+        isOnlineMatch || selectedBot.styleTag !== 'human';
+      const allowMakingMove =
+        activeTab === 'play' &&
+        !finished &&
+        isAtLatestPly &&
+        (!mustMatchPlayerColor || viewedState.turn === playerColor);
+
+      if (allowMakingMove) {
+        const fogMoves = generateFogLegalMoves(viewedFen);
+        for (const m of fogMoves) {
+          if (!map[m.from]) map[m.from] = [];
+          if (!map[m.from].some((ex) => ex.to === m.to)) {
+            map[m.from].push({
+              to: m.to,
+              isCapture: Boolean(m.captured),
+              isPromotion: Boolean(m.promotion),
+            });
+          }
+        }
+      }
+
+      let status: string =
+        viewedState.turn === 'w' ? t.status.whiteToMove : t.status.blackToMove;
+      if (isOnlineMatch && !finished) {
+        status =
+          viewedState.turn === playerColor
+            ? t.online.yourTurn
+            : t.online.opponentTurn;
+      }
+
+      if (resignedSide === 'w') status = t.status.resignedBlackWins;
+      else if (resignedSide === 'b') status = t.status.resignedWhiteWins;
+      else if (kingWinnerViewed === 'w' || (isAtLatestPly && kingWinnerLatest === 'w'))
+        status = t.status.kingCapturedWhiteWins;
+      else if (kingWinnerViewed === 'b' || (isAtLatestPly && kingWinnerLatest === 'b'))
+        status = t.status.kingCapturedBlackWins;
+      else if (finished && kingWinnerLatest === null) status = t.status.draw;
+
+      return {
+        legalTargetsByFrom: map,
+        kingInCheckSquare: null, // No check alerts in Fog of War!
+        statusText: status,
+        isGameFinished: finished,
       };
-      return [engineArrow, ...userArrows];
     }
-    return userArrows;
-  }, [activeTab, isAnalyzing, showBestMoveArrow, instantCachedEval, userArrows]);
 
-  const { legalTargetsByFrom, kingInCheckSquare, statusText, isGameFinished } = useMemo(() => {
+    // ================= MODES 2..5: STANDARD, KING OF THE HILL, THREE-CHECK, CHESS960 =================
+    let latestGame: Chess;
     let viewedGame: Chess;
+    try {
+      latestGame = new Chess(latestFen);
+    } catch {
+      latestGame = new Chess(STANDARD_START_FEN);
+    }
     try {
       viewedGame = new Chess(viewedFen);
     } catch {
-      viewedGame = gameRef.current;
+      viewedGame = latestGame;
     }
 
+    const hillWinnerLatest =
+      effectiveModeId === 'king-of-the-hill'
+        ? checkKingOfTheHillWinner(latestPieces)
+        : null;
+    const hillWinnerViewed =
+      effectiveModeId === 'king-of-the-hill'
+        ? checkKingOfTheHillWinner(playPieces)
+        : null;
+
+    const threeCheckWinnerLatest: PieceColor | null =
+      effectiveModeId === 'three-check'
+        ? totalChecksDelivered.w >= 3
+          ? 'w'
+          : totalChecksDelivered.b >= 3
+          ? 'b'
+          : null
+        : null;
+    const threeCheckWinnerViewed: PieceColor | null =
+      effectiveModeId === 'three-check'
+        ? checksDelivered.w >= 3
+          ? 'w'
+          : checksDelivered.b >= 3
+          ? 'b'
+          : null
+        : null;
+
     const finished =
-      gameRef.current.isGameOver() ||
+      latestGame.isGameOver() ||
+      hillWinnerLatest !== null ||
+      threeCheckWinnerLatest !== null ||
       resignedSide !== null ||
       activeOnlineGame?.status === 'finished';
 
-    const map: Record<string, { to: string; isCapture: boolean; isPromotion: boolean }[]> = {};
+    const map: Record<
+      string,
+      { to: string; isCapture: boolean; isPromotion: boolean }[]
+    > = {};
     const mustMatchPlayerColor = isOnlineMatch || selectedBot.styleTag !== 'human';
     const allowMakingMove =
       activeTab === 'play' &&
@@ -929,6 +948,20 @@ export const App: React.FC = () => {
       status = t.status.resignedBlackWins;
     } else if (resignedSide === 'b') {
       status = t.status.resignedWhiteWins;
+    } else if (hillWinnerViewed === 'w' || (isAtLatestPly && hillWinnerLatest === 'w')) {
+      status = t.status.hillWhiteWins;
+    } else if (hillWinnerViewed === 'b' || (isAtLatestPly && hillWinnerLatest === 'b')) {
+      status = t.status.hillBlackWins;
+    } else if (
+      threeCheckWinnerViewed === 'w' ||
+      (isAtLatestPly && threeCheckWinnerLatest === 'w')
+    ) {
+      status = t.status.threeChecksWhiteWins;
+    } else if (
+      threeCheckWinnerViewed === 'b' ||
+      (isAtLatestPly && threeCheckWinnerLatest === 'b')
+    ) {
+      status = t.status.threeChecksBlackWins;
     } else if (viewedGame.isCheckmate()) {
       status =
         viewedGame.turn() === 'w'
@@ -949,8 +982,12 @@ export const App: React.FC = () => {
       isGameFinished: finished,
     };
   }, [
+    effectiveModeId,
+    latestFen,
     viewedFen,
     playPieces,
+    totalChecksDelivered,
+    checksDelivered,
     selectedBot,
     playerColor,
     activeTab,
@@ -961,61 +998,229 @@ export const App: React.FC = () => {
     t,
   ]);
 
-  const handlePlayMove = useCallback(
-    (from: string, to: string, promotion?: PieceRole): boolean => {
-      if (!isAtLatestPly || isGameFinished) return false;
-      const game = gameRef.current;
+  // Fog of War active visibility set (lifts automatically once the game finishes or in Review!)
+  const fogViewerColor: PieceColor = useMemo(() => {
+    if (isOnlineMatch || selectedBot.styleTag !== 'human') {
+      return playerColor;
+    }
+    return parsePseudoFen(viewedFen).turn;
+  }, [isOnlineMatch, selectedBot.styleTag, playerColor, viewedFen]);
 
-      if (isOnlineMatch && game.turn() !== playerColor) {
-        return false;
+  const fogVisibleSquares = useMemo(() => {
+    if (
+      effectiveModeId !== 'fog-of-war' ||
+      activeTab !== 'play' ||
+      isGameFinished
+    ) {
+      return null;
+    }
+    return computeFogVisibleSquares(viewedFen, fogViewerColor);
+  }, [effectiveModeId, activeTab, isGameFinished, viewedFen, fogViewerColor]);
+
+  // Mask opponent's secret moves in the move list while a Fog of War game is still in progress!
+  const displayedMoveHistory = useMemo(() => {
+    if (effectiveModeId !== 'fog-of-war' || isGameFinished || activeTab === 'analysis') {
+      return rawSanList;
+    }
+    const startTurn = parsePseudoFen(startFen).turn;
+    return serializedMoves.map((m, idx) => {
+      const moverColor: PieceColor =
+        idx % 2 === 0 ? startTurn : startTurn === 'w' ? 'b' : 'w';
+      if (moverColor === fogViewerColor) return m.san;
+      return m.captured ? `?x${m.to}` : '?';
+    });
+  }, [
+    effectiveModeId,
+    isGameFinished,
+    activeTab,
+    rawSanList,
+    startFen,
+    serializedMoves,
+    fogViewerColor,
+  ]);
+
+  // Post-Game Stockfish Review Trigger
+  useEffect(() => {
+    if (activeTab !== 'analysis') return;
+    const sfReview = sfReviewRef.current;
+    const fallbackWorker = workerRef.current;
+
+    if (serializedMoves.length > 0) {
+      if (cachedGameReview && cachedGameReview.signature === gameSignature) {
+        setIsAnalyzing(false);
+        return;
       }
 
-      try {
-        const move = game.move({
-          from,
-          to,
-          promotion: promotion || 'q',
+      const reqId = ++workerReqIdRef.current;
+      setIsAnalyzing(true);
+      setAnalysisProgress({ completed: 0, total: serializedMoves.length });
+
+      const rawMoves = serializedMoves.map((m) => ({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion,
+      }));
+
+      if (sfReview) {
+        runStockfishGameReview(
+          sfReview,
+          gameSignature,
+          startFen,
+          rawMoves,
+          (completed, total) => {
+            if (workerReqIdRef.current === reqId) {
+              setAnalysisProgress({ completed, total });
+            }
+          },
+          () => workerReqIdRef.current !== reqId
+        )
+          .then((summary) => {
+            if (workerReqIdRef.current === reqId && summary) {
+              setCachedGameReview(summary);
+              setIsAnalyzing(false);
+            }
+          })
+          .catch(() => {
+            if (workerReqIdRef.current === reqId && fallbackWorker) {
+              fallbackWorker.postMessage({
+                type: 'ANALYZE_GAME',
+                requestId: reqId,
+                signature: gameSignature,
+                startFen,
+                moves: rawMoves,
+              } satisfies WorkerRequest);
+            }
+          });
+      }
+    } else {
+      if (singleFenCache[startFen]) {
+        setIsAnalyzing(false);
+        return;
+      }
+      const reqId = ++workerReqIdRef.current;
+      setIsAnalyzing(true);
+      setAnalysisProgress({ completed: 0, total: 1 });
+
+      if (sfReview) {
+        sfReview
+          .evaluatePosition(startFen, 11, 3)
+          .then((res) => {
+            if (workerReqIdRef.current === reqId) {
+              setSingleFenCache((prev) => ({
+                ...prev,
+                [startFen]: {
+                  evalWhiteCp: res.evalWhiteCp,
+                  mateIn: res.mateIn,
+                  bestMoveSan: res.bestMoveSan,
+                  bestMoveFrom: res.bestMoveFrom,
+                  bestMoveTo: res.bestMoveTo,
+                  topLines: res.topLines,
+                },
+              }));
+              setIsAnalyzing(false);
+            }
+          })
+          .catch(() => {
+            setIsAnalyzing(false);
+          });
+      }
+    }
+  }, [activeTab, gameSignature, startFen, serializedMoves, cachedGameReview, singleFenCache]);
+
+  const activeGameReview =
+    cachedGameReview && cachedGameReview.signature === gameSignature
+      ? cachedGameReview
+      : null;
+
+  const instantCachedEval: LiveEvalResult = useMemo(() => {
+    if (activeTab !== 'analysis') return EMPTY_EVAL;
+    if (activeGameReview && activeGameReview.plyEvals[activePly]) {
+      return activeGameReview.plyEvals[activePly];
+    }
+    if (serializedMoves.length === 0 && singleFenCache[viewedFen]) {
+      return singleFenCache[viewedFen];
+    }
+    return EMPTY_EVAL;
+  }, [activeTab, activeGameReview, activePly, serializedMoves.length, singleFenCache, viewedFen]);
+
+  const moveBadge = useMemo(() => {
+    if (activeTab !== 'analysis' || isAnalyzing || !activeGameReview || activePly < 1) {
+      return null;
+    }
+    const rec = activeGameReview.moves[activePly - 1];
+    if (!rec) return null;
+    return { square: rec.to, classification: rec.classification };
+  }, [activeTab, isAnalyzing, activeGameReview, activePly]);
+
+  const displayedArrows = useMemo(() => {
+    if (
+      activeTab === 'analysis' &&
+      !isAnalyzing &&
+      showBestMoveArrow &&
+      instantCachedEval.bestMoveFrom &&
+      instantCachedEval.bestMoveTo
+    ) {
+      const engineArrow: BoardArrow = {
+        from: instantCachedEval.bestMoveFrom,
+        to: instantCachedEval.bestMoveTo,
+        color: 'engine',
+      };
+      return [engineArrow, ...userArrows];
+    }
+    return userArrows;
+  }, [activeTab, isAnalyzing, showBestMoveArrow, instantCachedEval, userArrows]);
+
+  // Unified Commit Move Helper (works for Fog of War AND Standard/KOTH/3-Check/960, Local & Online!)
+  const commitExecutedMove = useCallback(
+    (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (effectiveModeId === 'fog-of-war') {
+        const res = executeFogMove(latestFen, from, to, promotion);
+        if (!res) return false;
+
+        const nextSerialized: SerializedMove = {
+          from: res.move.from,
+          to: res.move.to,
+          promotion: res.move.promotion,
+          san: res.move.san,
+          captured: res.move.captured,
+        };
+
+        const updatedMoves = [...serializedMoves, nextSerialized];
+        const updatedFens = [...fensByPly, res.nextFen];
+        const nextRemaining =
+          res.kingCapturedBy === null ? generateFogLegalMoves(res.nextFen) : [];
+        const over = res.kingCapturedBy !== null || nextRemaining.length === 0;
+
+        setSerializedMoves(updatedMoves);
+        setFensByPly(updatedFens);
+        setActivePly(updatedMoves.length);
+        if (over) setPostGameModalDismissed(false);
+
+        playSoundForEvent({
+          isOver: over,
+          isCheck: false,
+          isCastle: Boolean(res.move.isCastleKingSide || res.move.isCastleQueenSide),
+          isCapture: Boolean(res.move.captured),
         });
-        if (!move) return false;
 
-        syncFromGameRef();
-        const over = game.isGameOver();
-        if (over) {
-          setPostGameModalDismissed(false);
-        }
-        playSoundForMove(game, move.flags, move.captured);
-
-        // Broadcast & persist if in an Online Match!
         if (activeOnlineGame) {
-          const hist = game.history({ verbose: true });
-          appliedOnlinePlyRef.current = hist.length;
-          const serialized: SerializedMove[] = hist.map((hm) => ({
-            from: hm.from,
-            to: hm.to,
-            promotion: hm.promotion,
-            san: hm.san,
-          }));
-
+          appliedOnlinePlyRef.current = updatedMoves.length;
+          const nextTurn = parsePseudoFen(res.nextFen).turn;
           let finishInfo:
-            | {
-                resultText: string;
-                winReason: string;
-                winnerColor: 'w' | 'b' | 'draw';
-              }
+            | { resultText: string; winReason: string; winnerColor: 'w' | 'b' | 'draw' }
             | undefined;
 
           if (over) {
-            if (game.isCheckmate()) {
-              const winner: 'w' | 'b' = game.turn() === 'w' ? 'b' : 'w';
+            if (res.kingCapturedBy) {
               finishInfo = {
-                resultText: winner === 'w' ? '1-0' : '0-1',
-                winReason: 'checkmate',
-                winnerColor: winner,
+                resultText: res.kingCapturedBy === 'w' ? '1-0' : '0-1',
+                winReason: 'king_captured',
+                winnerColor: res.kingCapturedBy,
               };
             } else {
               finishInfo = {
                 resultText: '1/2-1/2',
-                winReason: game.isStalemate() ? 'stalemate' : 'draw',
+                winReason: 'draw',
                 winnerColor: 'draw',
               };
             }
@@ -1029,7 +1234,7 @@ export const App: React.FC = () => {
               type: 'broadcast',
               event: 'game_sync',
               payload: {
-                moves: serialized,
+                moves: updatedMoves,
                 status: finishInfo ? 'finished' : 'active',
                 winReason: finishInfo?.winReason || null,
                 winnerColor: finishInfo?.winnerColor || null,
@@ -1040,9 +1245,115 @@ export const App: React.FC = () => {
 
           persistOnlineMove(
             activeOnlineGame.id,
-            game.fen(),
-            serialized,
-            game.turn(),
+            res.nextFen,
+            updatedMoves,
+            nextTurn,
+            finishInfo
+          ).catch(() => {});
+        }
+
+        return true;
+      }
+
+      // Standard / KOTH / Three-Check / Chess960
+      try {
+        const g = new Chess(latestFen);
+        const move = g.move({ from, to, promotion: promotion || 'q' });
+        if (!move) return false;
+
+        const nextFen = g.fen();
+        const nextSerialized: SerializedMove = {
+          from: move.from,
+          to: move.to,
+          promotion: move.promotion,
+          san: move.san,
+          captured: move.captured,
+          flags: move.flags,
+        };
+        const updatedMoves = [...serializedMoves, nextSerialized];
+        const updatedFens = [...fensByPly, nextFen];
+
+        const nextPieces = parsePseudoFen(nextFen).pieces;
+        const hillWin =
+          effectiveModeId === 'king-of-the-hill'
+            ? checkKingOfTheHillWinner(nextPieces)
+            : null;
+        const checksNow = countChecksDelivered(updatedMoves);
+        const threeCheckWin: PieceColor | null =
+          effectiveModeId === 'three-check'
+            ? checksNow.w >= 3
+              ? 'w'
+              : checksNow.b >= 3
+              ? 'b'
+              : null
+            : null;
+
+        const over = g.isGameOver() || hillWin !== null || threeCheckWin !== null;
+
+        setSerializedMoves(updatedMoves);
+        setFensByPly(updatedFens);
+        setActivePly(updatedMoves.length);
+        if (over) setPostGameModalDismissed(false);
+
+        playSoundForEvent({
+          isOver: over,
+          isCheck: g.inCheck(),
+          isCastle: move.flags.includes('k') || move.flags.includes('q'),
+          isCapture: Boolean(move.captured) || move.flags.includes('e'),
+        });
+
+        if (activeOnlineGame) {
+          appliedOnlinePlyRef.current = updatedMoves.length;
+          let finishInfo:
+            | { resultText: string; winReason: string; winnerColor: 'w' | 'b' | 'draw' }
+            | undefined;
+
+          if (over) {
+            const specialWinner = hillWin || threeCheckWin;
+            if (specialWinner) {
+              finishInfo = {
+                resultText: specialWinner === 'w' ? '1-0' : '0-1',
+                winReason: hillWin ? 'hill' : 'three_check',
+                winnerColor: specialWinner,
+              };
+            } else if (g.isCheckmate()) {
+              const winner: 'w' | 'b' = g.turn() === 'w' ? 'b' : 'w';
+              finishInfo = {
+                resultText: winner === 'w' ? '1-0' : '0-1',
+                winReason: 'checkmate',
+                winnerColor: winner,
+              };
+            } else {
+              finishInfo = {
+                resultText: '1/2-1/2',
+                winReason: g.isStalemate() ? 'stalemate' : 'draw',
+                winnerColor: 'draw',
+              };
+            }
+            setActiveOnlineGame((prev) =>
+              prev ? { ...prev, status: 'finished' } : null
+            );
+          }
+
+          gameChannelRef.current
+            ?.send({
+              type: 'broadcast',
+              event: 'game_sync',
+              payload: {
+                moves: updatedMoves,
+                status: finishInfo ? 'finished' : 'active',
+                winReason: finishInfo?.winReason || null,
+                winnerColor: finishInfo?.winnerColor || null,
+                resultText: finishInfo?.resultText || null,
+              },
+            })
+            .catch(() => {});
+
+          persistOnlineMove(
+            activeOnlineGame.id,
+            nextFen,
+            updatedMoves,
+            g.turn(),
             finishInfo
           ).catch(() => {});
         }
@@ -1054,17 +1365,26 @@ export const App: React.FC = () => {
       }
     },
     [
-      isAtLatestPly,
-      isGameFinished,
-      isOnlineMatch,
-      playerColor,
+      effectiveModeId,
+      latestFen,
+      serializedMoves,
+      fensByPly,
       activeOnlineGame,
-      syncFromGameRef,
-      playSoundForMove,
+      playSoundForEvent,
     ]
   );
 
-  // Bot automatic response ONLY when NOT in an online human match!
+  const handlePlayMove = useCallback(
+    (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (!isAtLatestPly || isGameFinished) return false;
+      const currentTurn = parsePseudoFen(latestFen).turn;
+      if (isOnlineMatch && currentTurn !== playerColor) return false;
+      return commitExecutedMove(from, to, promotion);
+    },
+    [isAtLatestPly, isGameFinished, latestFen, isOnlineMatch, playerColor, commitExecutedMove]
+  );
+
+  // Bot automatic response across ALL Modes (Fog of War, KOTH, Three-Check, Chess960, Standard!)
   useEffect(() => {
     if (isOnlineMatch || activeTab !== 'play' || !isAtLatestPly || isGameFinished) {
       setIsBotThinking(false);
@@ -1075,68 +1395,79 @@ export const App: React.FC = () => {
       return;
     }
 
-    const game = gameRef.current;
-    if (game.isGameOver() || game.turn() === playerColor) {
+    const currentTurn = parsePseudoFen(latestFen).turn;
+    if (currentTurn === playerColor) {
       setIsBotThinking(false);
       return;
     }
 
     setIsBotThinking(true);
+    const fenAtRequest = latestFen;
 
+    // 1. Fog of War King-Hunter Bot
+    if (effectiveModeId === 'fog-of-war') {
+      const timer = window.setTimeout(() => {
+        const chosen = pickFogBotMove(fenAtRequest, selectedBot.id);
+        if (chosen) {
+          commitExecutedMove(chosen.from, chosen.to, chosen.promotion);
+        }
+        setIsBotThinking(false);
+      }, 320);
+      return () => window.clearTimeout(timer);
+    }
+
+    // 2. King of the Hill & Three-Check Variant-Aware Bot
+    if (
+      effectiveModeId === 'king-of-the-hill' ||
+      effectiveModeId === 'three-check'
+    ) {
+      const timer = window.setTimeout(() => {
+        const chosen = pickVariantBotMove(
+          fenAtRequest,
+          effectiveModeId,
+          totalChecksDelivered
+        );
+        if (chosen) {
+          commitExecutedMove(chosen.from, chosen.to, chosen.promotion);
+        }
+        setIsBotThinking(false);
+      }, 340);
+      return () => window.clearTimeout(timer);
+    }
+
+    // 3. Stockfish WASM Bots (Standard & Chess960)
     const sfConfig = STOCKFISH_BOT_CONFIG[selectedBot.id];
     if (sfConfig && sfBotRef.current) {
       const reqId = ++botReqIdRef.current;
-      const fenAtRequest = game.fen();
       sfBotRef.current
         .getBotMove(fenAtRequest, sfConfig)
         .then((bestMove) => {
           if (botReqIdRef.current !== reqId) return;
-          const g = gameRef.current;
-          if (g.fen() !== fenAtRequest || !bestMove) {
-            setIsBotThinking(false);
-            return;
-          }
-          try {
-            const executed = g.move(bestMove);
-            if (executed) {
-              syncFromGameRef();
-              if (g.isGameOver()) setPostGameModalDismissed(false);
-              playSoundForMove(g, executed.flags, executed.captured);
-            }
-          } catch {
-            // ignore stale move
+          if (bestMove) {
+            commitExecutedMove(bestMove.from, bestMove.to, bestMove.promotion);
           }
           setIsBotThinking(false);
         })
         .catch(() => {
           if (botReqIdRef.current === reqId) setIsBotThinking(false);
         });
-
       return () => {
         botReqIdRef.current++;
       };
     }
 
+    // 4. Berserk Worker Bot
     if (selectedBot.id === 'berserk-ai' && botWorkerRef.current) {
       const reqId = ++botReqIdRef.current;
-      const fenAtRequest = game.fen();
       botMoveHandlerRef.current = (msg) => {
         if (msg.type !== 'BOT_MOVE_DONE' || msg.requestId !== reqId) return;
         if (botReqIdRef.current !== reqId) return;
-        const g = gameRef.current;
-        if (g.fen() !== fenAtRequest || !msg.move) {
-          setIsBotThinking(false);
-          return;
-        }
-        try {
-          const executed = g.move(msg.move);
-          if (executed) {
-            syncFromGameRef();
-            if (g.isGameOver()) setPostGameModalDismissed(false);
-            playSoundForMove(g, executed.flags, executed.captured);
-          }
-        } catch {
-          // ignore
+        if (msg.move) {
+          commitExecutedMove(
+            msg.move.from,
+            msg.move.to,
+            msg.move.promotion as PieceRole | undefined
+          );
         }
         setIsBotThinking(false);
       };
@@ -1152,15 +1483,11 @@ export const App: React.FC = () => {
       };
     }
 
+    // 5. Starter Bots (Atlas / Pulse)
     const timer = window.setTimeout(() => {
-      const chosen = pickStarterBotMove(game.fen(), selectedBot.id);
+      const chosen = pickStarterBotMove(fenAtRequest, selectedBot.id);
       if (chosen) {
-        const executed = game.move(chosen);
-        if (executed) {
-          syncFromGameRef();
-          if (game.isGameOver()) setPostGameModalDismissed(false);
-          playSoundForMove(game, executed.flags, executed.captured);
-        }
+        commitExecutedMove(chosen.from, chosen.to, chosen.promotion);
       }
       setIsBotThinking(false);
     }, 280);
@@ -1168,25 +1495,35 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [
     isOnlineMatch,
-    viewedFen,
     activeTab,
     isAtLatestPly,
     isGameFinished,
     selectedBot,
+    latestFen,
     playerColor,
-    syncFromGameRef,
-    playSoundForMove,
+    effectiveModeId,
+    totalChecksDelivered,
+    commitExecutedMove,
   ]);
 
   const startFreshLocalGame = useCallback(
-    (initialFen: string, asColor: PieceColor, isCustom: boolean) => {
+    (
+      initialFen: string,
+      asColor: PieceColor,
+      isCustom: boolean,
+      modeOverride?: GameModeId
+    ) => {
+      const targetMode = modeOverride ?? selectedModeId;
+      const actualFen =
+        !isCustom && targetMode === 'chess960'
+          ? generateChess960Fen()
+          : initialFen;
+
       setActiveOnlineGame(null);
-      const next = new Chess(initialFen);
-      gameRef.current = next;
-      setStartFen(initialFen);
+      setStartFen(actualFen);
       setIsCustomStartPosition(isCustom);
-      setVerboseMoves([]);
-      setFensByPly([initialFen]);
+      setSerializedMoves([]);
+      setFensByPly([actualFen]);
       setActivePly(0);
       setResignedSide(null);
       setPostGameModalDismissed(false);
@@ -1196,7 +1533,16 @@ export const App: React.FC = () => {
       setOrientation(asColor);
       soundEngine.play('gameStart');
     },
-    []
+    [selectedModeId]
+  );
+
+  const handleSelectModeAndStart = useCallback(
+    (nextMode: GameModeId) => {
+      setSelectedModeId(nextMode);
+      startFreshLocalGame(STANDARD_START_FEN, playerColor, false, nextMode);
+      setActiveTab('play');
+    },
+    [playerColor, startFreshLocalGame]
   );
 
   const handleResignOrFinishGame = () => {
@@ -1222,19 +1568,12 @@ export const App: React.FC = () => {
       );
       soundEngine.play('gameOver');
 
-      const serialized: SerializedMove[] = verboseMoves.map((hm) => ({
-        from: hm.from,
-        to: hm.to,
-        promotion: hm.promotion,
-        san: hm.san,
-      }));
-
       gameChannelRef.current
         ?.send({
           type: 'broadcast',
           event: 'game_sync',
           payload: {
-            moves: serialized,
+            moves: serializedMoves,
             status: 'finished',
             winReason: 'resign',
             winnerColor: winner,
@@ -1247,9 +1586,11 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (verboseMoves.length === 0) return;
+    if (serializedMoves.length === 0) return;
     const loser: PieceColor =
-      selectedBot.styleTag === 'human' ? gameRef.current.turn() : playerColor;
+      selectedBot.styleTag === 'human'
+        ? parsePseudoFen(latestFen).turn
+        : playerColor;
     setResignedSide(loser);
     setPostGameModalDismissed(false);
     soundEngine.play('gameOver');
@@ -1262,34 +1603,38 @@ export const App: React.FC = () => {
   };
 
   const handleUndoMove = () => {
-    if (isOnlineMatch) return;
-    const game = gameRef.current;
-    if (game.history().length === 0 || isGameFinished) return;
+    if (isOnlineMatch || serializedMoves.length === 0 || isGameFinished) return;
 
-    if (
-      activeTab === 'play' &&
+    const currentTurn = parsePseudoFen(latestFen).turn;
+    const stepsBack =
       selectedBot.styleTag !== 'human' &&
-      game.turn() === playerColor &&
-      game.history().length >= 2
-    ) {
-      game.undo();
-      game.undo();
-    } else {
-      game.undo();
-    }
+      currentTurn === playerColor &&
+      serializedMoves.length >= 2
+        ? 2
+        : 1;
 
-    syncFromGameRef();
+    const nextLen = Math.max(0, serializedMoves.length - stepsBack);
+    setSerializedMoves((prev) => prev.slice(0, nextLen));
+    setFensByPly((prev) => prev.slice(0, nextLen + 1));
+    setActivePly(nextLen);
     soundEngine.play('move');
   };
 
   // ================= ONLINE LOBBY ACTIONS =================
+  const resolveLobbyStartFen = () => {
+    if (customLobbyFen !== STANDARD_START_FEN) return customLobbyFen;
+    if (lobbyModeId === 'chess960') return generateChess960Fen();
+    return STANDARD_START_FEN;
+  };
+
   const handleChallengeUser = async (target: OnlinePresenceUser) => {
     if (!profile) return;
     const ch = await sendChallenge(
       profile,
       { userId: target.userId, username: target.username },
       lobbyColorPref,
-      customLobbyFen
+      resolveLobbyStartFen(),
+      lobbyModeId
     );
     setOutgoingChallenge(ch);
     lobbyChannelRef.current
@@ -1343,7 +1688,12 @@ export const App: React.FC = () => {
 
   const handleCreateInviteRoom = async () => {
     if (!profile) return;
-    const room = await createInviteRoom(profile, lobbyColorPref, customLobbyFen);
+    const room = await createInviteRoom(
+      profile,
+      lobbyColorPref,
+      resolveLobbyStartFen(),
+      lobbyModeId
+    );
     setWaitingRoom(room);
   };
 
@@ -1378,7 +1728,14 @@ export const App: React.FC = () => {
     [editorPieces, editorTurn, editorCastling]
   );
 
-  const isEditorFenPlayable = useMemo(() => isPlayableStandardFen(editorFen), [editorFen]);
+  const isEditorFenPlayable = useMemo(() => {
+    if (selectedModeId === 'fog-of-war') {
+      return checkMissingKingWinner(editorPieces) === null &&
+        Object.values(editorPieces).some((p) => p.type === 'k' && p.color === 'w') &&
+        Object.values(editorPieces).some((p) => p.type === 'k' && p.color === 'b');
+    }
+    return isPlayableStandardFen(editorFen);
+  }, [editorFen, editorPieces, selectedModeId]);
 
   const handleEditorSquareAction = useCallback(
     (
@@ -1462,8 +1819,8 @@ export const App: React.FC = () => {
   };
 
   const handleAnalyzeFromEditorPosition = () => {
-    if (!isEditorFenPlayable) return;
-    startFreshLocalGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN);
+    if (!isPlayableStandardFen(editorFen)) return;
+    startFreshLocalGame(editorFen, playerColor, editorFen !== STANDARD_START_FEN, 'standard');
     setShowEvalBar(true);
     setActiveTab('analysis');
   };
@@ -1555,11 +1912,16 @@ export const App: React.FC = () => {
   const topAdv = topColor === 'w' ? material.diffWhite : -material.diffWhite;
   const bottomAdv = bottomColor === 'w' ? material.diffWhite : -material.diffWhite;
 
+  const topChecksCount =
+    effectiveModeId === 'three-check' ? checksDelivered[topColor] : 0;
+  const bottomChecksCount =
+    effectiveModeId === 'three-check' ? checksDelivered[bottomColor] : 0;
+
   const postGameModal =
     activeTab === 'play' &&
     isGameFinished &&
     !postGameModalDismissed &&
-    (verboseMoves.length > 0 || isOnlineMatch)
+    (serializedMoves.length > 0 || isOnlineMatch)
       ? {
           title: t.postGame.finishedTitle,
           subtitle: statusText,
@@ -1589,6 +1951,7 @@ export const App: React.FC = () => {
       {/* Global Incoming Challenge Toast */}
       <IncomingChallengeToast
         challenge={incomingChallenge}
+        language={language}
         t={t}
         onAccept={handleAcceptIncomingChallenge}
         onDecline={handleDeclineIncomingChallenge}
@@ -1621,11 +1984,13 @@ export const App: React.FC = () => {
           selectedBotId={selectedBotId}
           onNavigate={setActiveTab}
           onQuickPlayWithBot={handleQuickPlayWithBot}
+          onQuickPlayMode={handleSelectModeAndStart}
           onQuickLoadFen={handleQuickLoadFen}
         />
       ) : activeTab === 'online' ? (
         /* VIEW 2: LIVE ONLINE LOBBY & ACCOUNT HUB */
         <OnlineLobby
+          language={language}
           t={t}
           profile={profile}
           authLoading={authLoading}
@@ -1643,6 +2008,8 @@ export const App: React.FC = () => {
           pendingInviteCode={pendingInviteCode}
           lobbyColorPref={lobbyColorPref}
           onChangeLobbyColorPref={setLobbyColorPref}
+          lobbyModeId={lobbyModeId}
+          onChangeLobbyModeId={setLobbyModeId}
           customLobbyFen={customLobbyFen}
           onResetCustomLobbyFen={() => setCustomLobbyFen(STANDARD_START_FEN)}
           onNavigate={setActiveTab}
@@ -1665,36 +2032,34 @@ export const App: React.FC = () => {
               {/* Desktop Status Strip */}
               <div className="hidden lg:flex items-center justify-between px-1 gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                  <button
+                    type="button"
+                    onClick={() => !isOnlineMatch && setActiveTab('modes')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border transition ${
                       isEditorMode
                         ? 'bg-amber-500/10 border-amber-500/25 text-amber-700 dark:text-amber-400'
                         : activeTab === 'analysis'
                         ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
-                        : isOnlineMatch
-                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400'
-                        : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300'
+                        : effectiveModeId !== 'standard'
+                        ? 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15'
+                        : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400'
                     }`}
                   >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        isEditorMode
-                          ? 'bg-amber-500'
-                          : activeTab === 'analysis' || isOnlineMatch
-                          ? 'bg-emerald-500'
-                          : isGameFinished
-                          ? 'bg-amber-500'
-                          : 'bg-indigo-500'
-                      }`}
-                    />
-                    {isEditorMode
-                      ? t.status.editorActive
-                      : activeTab === 'analysis'
-                      ? t.status.analysisActive
-                      : isOnlineMatch
-                      ? t.online.onlineMatchBadge
-                      : t.status.standardMode}
-                  </span>
+                    <Compass className="w-3 h-3" />
+                    <span>
+                      {isEditorMode
+                        ? t.status.editorActive
+                        : activeTab === 'analysis'
+                        ? t.status.analysisActive
+                        : activeModeDef.name[language]}
+                    </span>
+                  </button>
+
+                  {!isEditorMode && isOnlineMatch && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      {t.online.onlineMatchBadge}
+                    </span>
+                  )}
 
                   {!isEditorMode && isCustomStartPosition && (
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
@@ -1705,7 +2070,7 @@ export const App: React.FC = () => {
                   {!isEditorMode && activeTab === 'play' && !isAtLatestPly && (
                     <button
                       type="button"
-                      onClick={() => setActivePly(verboseMoves.length)}
+                      onClick={() => setActivePly(serializedMoves.length)}
                       className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/25 transition"
                     >
                       {t.status.returnToLatest} →
@@ -1736,7 +2101,7 @@ export const App: React.FC = () => {
                 language={language}
                 t={t}
                 isOnlineMatch={isOnlineMatch}
-                moveHistory={moveHistory}
+                moveHistory={displayedMoveHistory}
                 activePly={activePly}
                 onStepToPly={setActivePly}
                 selectedBot={selectedBot}
@@ -1774,6 +2139,12 @@ export const App: React.FC = () => {
                     <span className="text-[10px] sm:text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                       {topProfile.meta}
                     </span>
+                    {effectiveModeId === 'three-check' && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                        <Flame className="w-3 h-3" />
+                        {topChecksCount}/3
+                      </span>
+                    )}
                     {topProfile.thinking && (
                       <span className="inline-block w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
                     )}
@@ -1820,6 +2191,8 @@ export const App: React.FC = () => {
                     moveBadge={moveBadge}
                     postGameModal={postGameModal}
                     kingInCheckSquare={kingInCheckSquare}
+                    visibleSquares={fogVisibleSquares}
+                    showHillZones={effectiveModeId === 'king-of-the-hill'}
                     disabled={activeTab === 'play' && !isOnlineMatch && isBotThinking}
                     promotionTitle={t.playPanel.promotionTitle}
                     arrows={displayedArrows}
@@ -1852,6 +2225,12 @@ export const App: React.FC = () => {
                         {bottomProfile.meta}
                       </span>
                     )}
+                    {!isEditorMode && effectiveModeId === 'three-check' && (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                        <Flame className="w-3 h-3" />
+                        {bottomChecksCount}/3
+                      </span>
+                    )}
                   </div>
 
                   {!isEditorMode && (
@@ -1878,9 +2257,15 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {!isEditorMode && effectiveModeId !== 'standard' && (
+                    <span className="lg:hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                      {activeModeDef.name[language]}
+                    </span>
+                  )}
+
                   {!isEditorMode && (
                     <span
-                      className={`lg:hidden text-[11px] font-semibold mr-1 ${
+                      className={`lg:hidden text-[11px] font-semibold mr-0.5 ${
                         kingInCheckSquare
                           ? 'text-rose-600 dark:text-rose-400'
                           : isGameFinished
@@ -1943,7 +2328,7 @@ export const App: React.FC = () => {
                   if (isGameFinished) setActiveOnlineGame(null);
                   setActiveTab('online');
                 }}
-                moveHistory={moveHistory}
+                moveHistory={displayedMoveHistory}
                 activePly={activePly}
                 isGameFinished={isGameFinished}
                 onStepToPly={setActivePly}
@@ -2009,7 +2394,7 @@ export const App: React.FC = () => {
                 isCustomStartPosition
               )
             }
-            moveHistory={moveHistory}
+            moveHistory={displayedMoveHistory}
             activePly={activePly}
             isGameFinished={isGameFinished}
             onStepToPly={setActivePly}
@@ -2041,8 +2426,8 @@ export const App: React.FC = () => {
             onStartFromEditorPosition={handleStartFromEditorPosition}
             onPlayOnlineFromEditorPosition={handlePlayOnlineFromEditorPosition}
             onAnalyzeFromEditorPosition={handleAnalyzeFromEditorPosition}
-            selectedModeId={selectedModeId}
-            onSelectMode={setSelectedModeId}
+            selectedModeId={effectiveModeId}
+            onSelectMode={handleSelectModeAndStart}
           />
         </div>
       )}

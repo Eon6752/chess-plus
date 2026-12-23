@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Compass,
   Copy,
   Globe,
   Link2,
@@ -15,10 +16,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
 import {
   ChallengeRow,
   ColorPreference,
+  GameModeId,
+  Language,
   OnlineGameRow,
   OnlinePresenceUser,
   UserProfile,
@@ -33,6 +37,7 @@ import {
 } from '../utils/supabaseClient';
 
 interface OnlineLobbyProps {
+  language: Language;
   t: TranslationDict;
   profile: UserProfile | null;
   authLoading: boolean;
@@ -47,6 +52,8 @@ interface OnlineLobbyProps {
 
   lobbyColorPref: ColorPreference;
   onChangeLobbyColorPref: (pref: ColorPreference) => void;
+  lobbyModeId: GameModeId;
+  onChangeLobbyModeId: (modeId: GameModeId) => void;
   customLobbyFen: string;
   onResetCustomLobbyFen: () => void;
   onNavigate: (tab: WorkspaceTab) => void;
@@ -60,6 +67,7 @@ interface OnlineLobbyProps {
 }
 
 export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
+  language,
   t,
   profile,
   authLoading,
@@ -72,6 +80,8 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
   pendingInviteCode,
   lobbyColorPref,
   onChangeLobbyColorPref,
+  lobbyModeId,
+  onChangeLobbyModeId,
   customLobbyFen,
   onResetCustomLobbyFen,
   onNavigate,
@@ -407,58 +417,87 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
             </button>
           </div>
 
-          {/* Challenge Preferences: Color + Custom Editor FEN */}
-          <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Challenge Preferences: Mode + Color + Custom Editor FEN */}
+          <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800 space-y-3">
+            {/* Game Mode Pills for Online Challenges & Rooms */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {t.online.colorPrefLabel}:
+              <span className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
+                <Compass className="w-3.5 h-3.5" />
+                {t.online.modePrefLabel}:
               </span>
-              <div className="inline-flex rounded-xl p-0.5 bg-zinc-100 dark:bg-zinc-800">
-                {(
-                  [
-                    ['w', t.controls.white],
-                    ['random', t.online.colorRandom],
-                    ['b', t.controls.black],
-                  ] as [ColorPreference, string][]
-                ).map(([pref, label]) => (
-                  <button
-                    key={pref}
-                    type="button"
-                    onClick={() => onChangeLobbyColorPref(pref)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
-                      lobbyColorPref === pref
-                        ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-sm'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap gap-1">
+                {GAME_MODES.map((m) => {
+                  const active = lobbyModeId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => onChangeLobbyModeId(m.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                        active
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 shadow-sm'
+                          : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                      }`}
+                    >
+                      {m.name[language]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {isCustomFen ? (
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300">
-                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.online.customFenAttached}</span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t.online.colorPrefLabel}:
+                </span>
+                <div className="inline-flex rounded-xl p-0.5 bg-zinc-100 dark:bg-zinc-800">
+                  {(
+                    [
+                      ['w', t.controls.white],
+                      ['random', t.online.colorRandom],
+                      ['b', t.controls.black],
+                    ] as [ColorPreference, string][]
+                  ).map(([pref, label]) => (
+                    <button
+                      key={pref}
+                      type="button"
+                      onClick={() => onChangeLobbyColorPref(pref)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                        lobbyColorPref === pref
+                          ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-sm'
+                          : 'text-zinc-500 dark:text-zinc-400'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {isCustomFen ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300">
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.online.customFenAttached}</span>
+                  <button
+                    type="button"
+                    onClick={onResetCustomLobbyFen}
+                    className="ml-1 underline hover:no-underline font-semibold"
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={onResetCustomLobbyFen}
-                  className="ml-1 underline hover:no-underline font-semibold"
+                  onClick={() => onNavigate('editor')}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
-                  ×
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{t.online.editCustomFenBtn}</span>
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onNavigate('editor')}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{t.online.editCustomFenBtn}</span>
-              </button>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
@@ -700,6 +739,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
 
 interface IncomingChallengeToastProps {
   challenge: ChallengeRow | null;
+  language: Language;
   t: TranslationDict;
   onAccept: (c: ChallengeRow) => void;
   onDecline: (c: ChallengeRow) => void;
@@ -707,11 +747,13 @@ interface IncomingChallengeToastProps {
 
 export const IncomingChallengeToast: React.FC<IncomingChallengeToastProps> = ({
   challenge,
+  language,
   t,
   onAccept,
   onDecline,
 }) => {
   if (!challenge) return null;
+  const challengeMode = GAME_MODES.find((m) => m.id === (challenge.mode_id || 'standard'));
 
   return (
     <div className="fixed top-14 lg:top-4 right-3 left-3 sm:left-auto sm:w-96 z-50 rounded-2xl border border-indigo-500/40 bg-white dark:bg-zinc-900 p-4 shadow-2xl space-y-3 animate-in fade-in">
@@ -731,6 +773,13 @@ export const IncomingChallengeToast: React.FC<IncomingChallengeToastProps> = ({
           </div>
         </div>
       </div>
+
+      {challengeMode && challengeMode.id !== 'standard' && (
+        <div className="px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/25 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+          <Compass className="w-3 h-3 shrink-0" />
+          <span>{challengeMode.name[language]}</span>
+        </div>
+      )}
 
       {challenge.is_custom_fen && (
         <div className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px] font-medium text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
