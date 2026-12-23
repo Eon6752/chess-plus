@@ -57,4 +57,46 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemePalette> = {
     selectedSquare: 'rgba(217, 164, 65, 0.50)',
     borderClass: 'ring-1 ring-zinc-300 dark:ring-zinc-800',
   },
+  'obsidian-gold': {
+    id: 'obsidian-gold',
+    lightSquare: '#d6c39e',
+    darkSquare: '#2e2a36',
+    coordOnLight: '#6b5530',
+    coordOnDark: '#e4c98b',
+    lastMoveLight: 'rgba(232, 185, 78, 0.46)',
+    lastMoveDark: 'rgba(232, 185, 78, 0.42)',
+    selectedSquare: 'rgba(244, 198, 92, 0.58)',
+    borderClass: 'ring-1 ring-[#d8b46a]/45',
+  },
+  'cyber-lavender': {
+    id: 'cyber-lavender',
+    lightSquare: '#ece8ff',
+    darkSquare: '#6d5ce7',
+    coordOnLight: '#5b4fe0',
+    coordOnDark: '#ece8ff',
+    lastMoveLight: 'rgba(210, 246, 106, 0.54)',
+    lastMoveDark: 'rgba(185, 232, 72, 0.52)',
+    selectedSquare: 'rgba(210, 246, 106, 0.72)',
+    borderClass: 'ring-1 ring-[#6d5ce7]/45',
+  },
 };
+
+export const FREE_BOARD_THEMES: BoardThemeId[] = [
+  'slate',
+  'tournament',
+  'walnut',
+  'stone',
+];
+
+export const PREMIUM_BOARD_THEMES: { id: BoardThemeId; price: number }[] = [
+  { id: 'obsidian-gold', price: 200 },
+  { id: 'cyber-lavender', price: 350 },
+];
+
+export function boardThemeToItemId(id: BoardThemeId): string {
+  return `board:${id}`;
+}
+
+export function isPremiumBoardTheme(id: BoardThemeId): boolean {
+  return PREMIUM_BOARD_THEMES.some((b) => b.id === id);
+}

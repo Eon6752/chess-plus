@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
   Award,
   Check,
   Coins,
   Crown,
+  Loader2,
   Lock,
   Moon,
   Palette,
@@ -14,7 +15,12 @@ import {
   VolumeX,
   Wand2,
 } from 'lucide-react';
-import { BOARD_THEMES } from '../constants/boardThemes';
+import {
+  BOARD_THEMES,
+  boardThemeToItemId,
+  FREE_BOARD_THEMES,
+  PREMIUM_BOARD_THEMES,
+} from '../constants/boardThemes';
 import { TranslationDict } from '../i18n/translations';
 import {
   BoardThemeId,
@@ -31,6 +37,8 @@ interface PersonalizationHubProps {
   onSelectTheme: (mode: ThemeMode) => void;
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
+  unlockedItems: string[];
+  onPurchaseBoardTheme: (id: BoardThemeId) => Promise<void>;
   soundEnabled: boolean;
   onToggleSound: () => void;
   onToggleLanguage: () => void;
@@ -46,35 +54,14 @@ const MINI_PIECES: Record<string, { color: 'w' | 'b'; type: 'k' | 'q' | 'r' | 'n
   '3-3': { color: 'w', type: 'q' },
 };
 
-const PREMIUM_BOARD_TEASERS: {
-  id: string;
-  name: Record<Language, string>;
-  light: string;
-  dark: string;
-  price: number;
-}[] = [
-  {
-    id: 'obsidian-gold',
-    name: { ru: 'Обсидиан и Золото', en: 'Obsidian & Gold' },
-    light: '#2A2730',
-    dark: '#141218',
-    price: 200,
-  },
-  {
-    id: 'cyber-lavender',
-    name: { ru: 'Кибер-Лаванда', en: 'Cyber Lavender' },
-    light: '#ECE8FF',
-    dark: '#6D5CE7',
-    price: 350,
-  },
-];
-
 export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   language,
   theme,
   onSelectTheme,
   boardTheme,
   onSelectBoardTheme,
+  unlockedItems,
+  onPurchaseBoardTheme,
   soundEnabled,
   onToggleSound,
   onToggleLanguage,
@@ -82,7 +69,52 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   t,
   onNavigate,
 }) => {
-  const boardThemeList: BoardThemeId[] = ['slate', 'tournament', 'walnut', 'stone'];
+  const [buyingId, setBuyingId] = useState<BoardThemeId | null>(null);
+  const [buyError, setBuyError] = useState<string | null>(null);
+
+  const handleBuy = async (id: BoardThemeId) => {
+    setBuyError(null);
+    setBuyingId(id);
+    try {
+      await onPurchaseBoardTheme(id);
+    } catch {
+      setBuyError(t.personalize.purchaseError);
+    } finally {
+      setBuyingId(null);
+    }
+  };
+
+  const renderMiniBoard = (id: BoardThemeId, locked = false) => {
+    const pal = BOARD_THEMES[id];
+    return (
+      <div
+        className={`relative w-16 h-16 rounded-xl overflow-hidden grid grid-cols-4 grid-rows-4 shrink-0 shadow-sm ${pal.borderClass}`}
+      >
+        {Array.from({ length: 16 }).map((_, idx) => {
+          const r = Math.floor(idx / 4);
+          const c = idx % 4;
+          const isLight = (r + c) % 2 === 0;
+          const piece = MINI_PIECES[`${r}-${c}`];
+          return (
+            <div
+              key={idx}
+              className="relative flex items-center justify-center"
+              style={{
+                backgroundColor: isLight ? pal.lightSquare : pal.darkSquare,
+              }}
+            >
+              {piece && <PieceSvg piece={piece} className="w-[82%] h-[82%]" />}
+            </div>
+          );
+        })}
+        {locked && (
+          <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/65 backdrop-blur-xs flex items-center justify-center">
+            <Lock className="w-2.5 h-2.5 text-white" />
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-8">
@@ -155,9 +187,15 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
             </div>
           </div>
 
+          {buyError && (
+            <div className="rounded-xl px-3.5 py-2.5 text-xs font-medium bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400">
+              {buyError}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {boardThemeList.map((id) => {
-              const pal = BOARD_THEMES[id];
+            {/* Free Core Boards */}
+            {FREE_BOARD_THEMES.map((id) => {
               const active = boardTheme === id;
               return (
                 <button
@@ -170,31 +208,7 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
                       : 'bg-white/85 dark:bg-black/30 border-indigo-500/12 dark:border-white/[0.07] hover:border-[#5B4FE0]/50 dark:hover:border-white/[0.18]'
                   }`}
                 >
-                  {/* 4x4 Interactive Mini Board Preview */}
-                  <div className="w-16 h-16 rounded-xl overflow-hidden grid grid-cols-4 grid-rows-4 shrink-0 ring-1 ring-black/15 dark:ring-white/15 shadow-sm">
-                    {Array.from({ length: 16 }).map((_, idx) => {
-                      const r = Math.floor(idx / 4);
-                      const c = idx % 4;
-                      const isLight = (r + c) % 2 === 0;
-                      const piece = MINI_PIECES[`${r}-${c}`];
-                      return (
-                        <div
-                          key={idx}
-                          className="relative flex items-center justify-center"
-                          style={{
-                            backgroundColor: isLight ? pal.lightSquare : pal.darkSquare,
-                          }}
-                        >
-                          {piece && (
-                            <PieceSvg
-                              piece={piece}
-                              className="w-[82%] h-[82%]"
-                            />
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {renderMiniBoard(id, false)}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -223,45 +237,116 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
               );
             })}
 
-            {/* Future Premium Board Teasers (for Chessiks) */}
-            {PREMIUM_BOARD_TEASERS.map((teaser) => (
-              <div
-                key={teaser.id}
-                className="rounded-2xl p-3.5 border border-dashed border-indigo-500/20 dark:border-white/[0.1] bg-white/50 dark:bg-black/20 flex items-center gap-3.5 opacity-80"
-              >
-                <div className="relative w-16 h-16 rounded-xl overflow-hidden grid grid-cols-4 grid-rows-4 shrink-0 ring-1 ring-black/15 dark:ring-white/15">
-                  {Array.from({ length: 16 }).map((_, idx) => {
-                    const r = Math.floor(idx / 4);
-                    const c = idx % 4;
-                    const isLight = (r + c) % 2 === 0;
-                    return (
-                      <div
-                        key={idx}
-                        style={{ backgroundColor: isLight ? teaser.light : teaser.dark }}
-                      />
-                    );
-                  })}
-                  <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                    <Lock className="w-4 h-4 text-white" />
-                  </div>
-                </div>
+            {/* Unlockable Premium Boards (Purchasable with Chessiks) */}
+            {PREMIUM_BOARD_THEMES.map(({ id, price }) => {
+              const itemId = boardThemeToItemId(id);
+              const isOwned = unlockedItems.includes(itemId);
+              const active = isOwned && boardTheme === id;
+              const isBuying = buyingId === id;
+              const canAfford = Boolean(profile && profile.chessiks >= price);
+              const missingAmount = profile ? Math.max(0, price - profile.chessiks) : price;
 
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-semibold truncate text-zinc-700 dark:text-zinc-300">
-                    {teaser.name[language]}
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A]/80 text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]">
-                      <Coins className="w-2.5 h-2.5" />
-                      {teaser.price}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-200/70 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-400">
-                      {t.personalize.soonBadge}
-                    </span>
+              if (isOwned) {
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onSelectBoardTheme(id)}
+                    className={`group text-left rounded-2xl p-3.5 border transition flex items-center gap-3.5 ${
+                      active
+                        ? 'bg-[#EFEDFC] dark:bg-[#CBB7FF]/[0.09] border-[#5B4FE0] dark:border-[#CBB7FF]/60 shadow-sm'
+                        : 'bg-white/85 dark:bg-black/30 border-indigo-500/20 dark:border-[#DE8B5C]/25 hover:border-[#5B4FE0]/60 dark:hover:border-[#DE8B5C]/50'
+                    }`}
+                  >
+                    {renderMiniBoard(id, false)}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate">
+                          {t.boardThemes[id]}
+                        </span>
+                        {active && (
+                          <span className="w-5 h-5 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#07070A] flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                            active
+                              ? 'bg-[#D2F66A] text-[#111218] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                              : 'bg-[#5B4FE0]/12 text-[#5B4FE0] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]'
+                          }`}
+                        >
+                          {active ? t.personalize.equippedBadge : t.personalize.ownedBadge}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={id}
+                  className="rounded-2xl p-3.5 border border-indigo-500/20 dark:border-white/[0.1] bg-white/85 dark:bg-black/35 flex items-center gap-3.5"
+                >
+                  {renderMiniBoard(id, true)}
+
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold truncate">
+                        {t.boardThemes[id]}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084] shrink-0">
+                        <Coins className="w-2.5 h-2.5" />
+                        {price}
+                      </span>
+                    </div>
+
+                    {!profile ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('online')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.08] dark:text-[#CBB7FF] dark:hover:bg-[#CBB7FF]/20 transition"
+                      >
+                        {t.personalize.signInToBuy}
+                      </button>
+                    ) : canAfford ? (
+                      <button
+                        type="button"
+                        disabled={Boolean(buyingId)}
+                        onClick={() => handleBuy(id)}
+                        className="btn-editorial-primary inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold disabled:opacity-60 transition"
+                      >
+                        {isBuying ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            <span>{t.personalize.buyingBtn}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Coins className="w-3 h-3" />
+                            <span>
+                              {t.personalize.buyBtn} • {price}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium">
+                        {t.personalize.needMorePrefix}{' '}
+                        <span className="font-mono font-bold text-zinc-700 dark:text-zinc-200">
+                          {missingAmount}
+                        </span>{' '}
+                        {t.chessiks.short}
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 

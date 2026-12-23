@@ -13,6 +13,11 @@ import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import { PersonalizationHub } from './components/PersonalizationHub';
 import { RightPanel } from './components/RightPanel';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
+import {
+  BOARD_THEMES,
+  boardThemeToItemId,
+  isPremiumBoardTheme,
+} from './constants/boardThemes';
 import { translations } from './i18n/translations';
 import {
   BoardArrow,
@@ -52,9 +57,11 @@ import {
   awardBotWinChessiks,
   createInviteRoom,
   fetchOnlineGameById,
+  fetchUnlockedItems,
   fetchUserProfile,
   joinInviteRoomByCode,
   persistOnlineMove,
+  purchasePersonalizationItem,
   resignOnlineGame,
   sendChallenge,
   signOutAccount,
@@ -207,7 +214,7 @@ export const App: React.FC = () => {
 
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => {
     const saved = localStorage.getItem('chessplus_board_theme') as BoardThemeId;
-    return ['slate', 'tournament', 'walnut', 'stone'].includes(saved) ? saved : 'slate';
+    return saved && saved in BOARD_THEMES ? saved : 'slate';
   });
 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
@@ -241,6 +248,7 @@ export const App: React.FC = () => {
 
   // ================= AUTH & ONLINE MULTIPLAYER STATE =================
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [unlockedItems, setUnlockedItems] = useState<string[]>([]);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [onlineUsers, setOnlineUsers] = useState<OnlinePresenceUser[]>([]);
   const [incomingChallenge, setIncomingChallenge] = useState<ChallengeRow | null>(null);
@@ -381,6 +389,7 @@ export const App: React.FC = () => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session?.user) {
         setProfile(null);
+        setUnlockedItems([]);
       }
     });
 
@@ -388,6 +397,43 @@ export const App: React.FC = () => {
       mounted = false;
       sub.subscription.unsubscribe();
     };
+  }, []);
+
+  // Load unlocked personalization items for signed-in user
+  useEffect(() => {
+    if (!profile?.id) {
+      setUnlockedItems([]);
+      if (!authLoading && isPremiumBoardTheme(boardTheme)) {
+        setBoardTheme('slate');
+      }
+      return;
+    }
+    let cancelled = false;
+    fetchUnlockedItems(profile.id).then((items) => {
+      if (cancelled) return;
+      setUnlockedItems(items);
+      if (
+        isPremiumBoardTheme(boardTheme) &&
+        !items.includes(boardThemeToItemId(boardTheme))
+      ) {
+        setBoardTheme('slate');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id, authLoading]);
+
+  const handlePurchaseBoardTheme = useCallback(async (id: BoardThemeId) => {
+    const itemId = boardThemeToItemId(id);
+    const res = await purchasePersonalizationItem(itemId);
+    setProfile((prev) =>
+      prev ? { ...prev, chessiks: res.newBalance } : prev
+    );
+    setUnlockedItems((prev) =>
+      prev.includes(res.itemId) ? prev : [...prev, res.itemId]
+    );
+    setBoardTheme(id);
   }, []);
 
   useEffect(() => {
@@ -2125,6 +2171,7 @@ export const App: React.FC = () => {
         onToggleSound={() => setSoundEnabled((v) => !v)}
         boardTheme={boardTheme}
         onSelectBoardTheme={setBoardTheme}
+        unlockedItems={unlockedItems}
         t={t}
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}
@@ -2187,6 +2234,8 @@ export const App: React.FC = () => {
           onSelectTheme={setTheme}
           boardTheme={boardTheme}
           onSelectBoardTheme={setBoardTheme}
+          unlockedItems={unlockedItems}
+          onPurchaseBoardTheme={handlePurchaseBoardTheme}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((v) => !v)}
           onToggleLanguage={() => setLanguage((prev) => (prev === 'ru' ? 'en' : 'ru'))}

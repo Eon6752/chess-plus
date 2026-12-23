@@ -16,7 +16,12 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { BOARD_THEMES } from '../constants/boardThemes';
+import {
+  BOARD_THEMES,
+  boardThemeToItemId,
+  FREE_BOARD_THEMES,
+  PREMIUM_BOARD_THEMES,
+} from '../constants/boardThemes';
 import { TranslationDict } from '../i18n/translations';
 import { BoardThemeId, Language, ThemeMode, WorkspaceTab } from '../types/chess';
 
@@ -39,6 +44,7 @@ interface LeftSidebarProps extends NavSharedProps {
   onToggleSound: () => void;
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
+  unlockedItems?: string[];
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -52,6 +58,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onToggleSound,
   boardTheme,
   onSelectBoardTheme,
+  unlockedItems = [],
   t,
   onlineCount = 0,
   hasIncomingChallenge = false,
@@ -72,7 +79,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     { id: 'personalize', label: t.nav.personalize, icon: <Sparkles className="w-4 h-4" /> },
   ];
 
-  const boardThemeList: BoardThemeId[] = ['slate', 'tournament', 'walnut', 'stone'];
+  const boardThemeList: BoardThemeId[] = [
+    ...FREE_BOARD_THEMES,
+    ...PREMIUM_BOARD_THEMES.filter((b) =>
+      unlockedItems.includes(boardThemeToItemId(b.id))
+    ).map((b) => b.id),
+  ];
 
   return (
     <>

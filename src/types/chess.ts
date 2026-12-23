@@ -1,6 +1,12 @@
 export type Language = 'ru' | 'en';
 export type ThemeMode = 'light' | 'dark';
-export type BoardThemeId = 'slate' | 'tournament' | 'walnut' | 'stone';
+export type BoardThemeId =
+  | 'slate'
+  | 'tournament'
+  | 'walnut'
+  | 'stone'
+  | 'obsidian-gold'
+  | 'cyber-lavender';
 export type WorkspaceTab =
   | 'home'
   | 'online'

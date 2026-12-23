@@ -67,6 +67,43 @@ export async function awardBotWinChessiks(
   };
 }
 
+export async function fetchUnlockedItems(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('user_unlocked_items')
+    .select('item_id')
+    .eq('user_id', userId);
+
+  if (error || !data) return [];
+  return data.map((row) => String(row.item_id));
+}
+
+export async function purchasePersonalizationItem(itemId: string): Promise<{
+  purchased: boolean;
+  alreadyOwned: boolean;
+  newBalance: number;
+  itemId: string;
+}> {
+  const { data, error } = await supabase.rpc('purchase_personalization_item', {
+    p_item_id: itemId,
+  });
+
+  if (error) {
+    throw new Error(error.message || 'PURCHASE_FAILED');
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) {
+    throw new Error('PURCHASE_FAILED');
+  }
+
+  return {
+    purchased: Boolean(row.purchased),
+    alreadyOwned: Boolean(row.already_owned),
+    newBalance: Number(row.new_balance) || 0,
+    itemId: String(row.item_id),
+  };
+}
+
 export async function registerAccount(
   username: string,
   password: string,
