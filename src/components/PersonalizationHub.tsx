@@ -1,0 +1,440 @@
+import React from 'react';
+import {
+  ArrowRight,
+  Award,
+  Check,
+  Coins,
+  Crown,
+  Lock,
+  Moon,
+  Palette,
+  Sparkles,
+  Sun,
+  Volume2,
+  VolumeX,
+  Wand2,
+} from 'lucide-react';
+import { BOARD_THEMES } from '../constants/boardThemes';
+import { TranslationDict } from '../i18n/translations';
+import {
+  BoardThemeId,
+  Language,
+  ThemeMode,
+  UserProfile,
+  WorkspaceTab,
+} from '../types/chess';
+import { PieceSvg } from './ChessPieces';
+
+interface PersonalizationHubProps {
+  language: Language;
+  theme: ThemeMode;
+  onSelectTheme: (mode: ThemeMode) => void;
+  boardTheme: BoardThemeId;
+  onSelectBoardTheme: (id: BoardThemeId) => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  onToggleLanguage: () => void;
+  profile: UserProfile | null;
+  t: TranslationDict;
+  onNavigate: (tab: WorkspaceTab) => void;
+}
+
+const MINI_PIECES: Record<string, { color: 'w' | 'b'; type: 'k' | 'q' | 'r' | 'n' }> = {
+  '0-0': { color: 'b', type: 'r' },
+  '0-2': { color: 'b', type: 'k' },
+  '2-1': { color: 'w', type: 'n' },
+  '3-3': { color: 'w', type: 'q' },
+};
+
+const PREMIUM_BOARD_TEASERS: {
+  id: string;
+  name: Record<Language, string>;
+  light: string;
+  dark: string;
+  price: number;
+}[] = [
+  {
+    id: 'obsidian-gold',
+    name: { ru: 'Обсидиан и Золото', en: 'Obsidian & Gold' },
+    light: '#2A2730',
+    dark: '#141218',
+    price: 200,
+  },
+  {
+    id: 'cyber-lavender',
+    name: { ru: 'Кибер-Лаванда', en: 'Cyber Lavender' },
+    light: '#ECE8FF',
+    dark: '#6D5CE7',
+    price: 350,
+  },
+];
+
+export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
+  language,
+  theme,
+  onSelectTheme,
+  boardTheme,
+  onSelectBoardTheme,
+  soundEnabled,
+  onToggleSound,
+  onToggleLanguage,
+  profile,
+  t,
+  onNavigate,
+}) => {
+  const boardThemeList: BoardThemeId[] = ['slate', 'tournament', 'walnut', 'stone'];
+
+  return (
+    <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-10 py-5 sm:py-8">
+      <div className="max-w-6xl mx-auto space-y-6 pb-8">
+        {/* ================= HEADER / WALLET BANNER ================= */}
+        <section className="hero-editorial rounded-[28px] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2 max-w-xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-mono font-semibold tracking-[0.16em] uppercase bg-white/15 text-white border border-white/20 dark:bg-white/[0.06] dark:text-[#CBB7FF] dark:border-white/[0.12]">
+              <Palette className="w-3 h-3" />
+              <span>{t.personalize.eyebrow}</span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-white">
+              {t.personalize.title}
+            </h1>
+            <p className="text-xs sm:text-sm text-white/80 dark:text-zinc-400 leading-relaxed">
+              {t.personalize.subtitle}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {profile ? (
+              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/15 dark:bg-white/[0.06] border border-white/20 dark:border-white/[0.1] backdrop-blur-sm">
+                <div className="w-9 h-9 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084] flex items-center justify-center shrink-0">
+                  <Coins className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-white/75 dark:text-zinc-400">
+                    {t.chessiks.name}
+                  </div>
+                  <div className="font-mono text-lg font-bold text-white leading-tight">
+                    {profile.chessiks}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onNavigate('online')}
+                className="btn-editorial-secondary inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold transition"
+              >
+                <Coins className="w-3.5 h-3.5" />
+                <span>{t.personalize.signInHint}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate('bots')}
+              className="btn-editorial-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition"
+            >
+              <span>{t.personalize.earnMoreBtn}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* ================= SECTION 1: BOARD THEMES ================= */}
+        <section className="studio-card rounded-[24px] p-5 sm:p-6 space-y-4">
+          <div className="flex items-end justify-between gap-3 flex-wrap">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
+                01 • BOARDS
+              </span>
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+                {t.personalize.boardsTitle}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {t.personalize.boardsSubtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {boardThemeList.map((id) => {
+              const pal = BOARD_THEMES[id];
+              const active = boardTheme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onSelectBoardTheme(id)}
+                  className={`group text-left rounded-2xl p-3.5 border transition flex items-center gap-3.5 ${
+                    active
+                      ? 'bg-[#EFEDFC] dark:bg-[#CBB7FF]/[0.09] border-[#5B4FE0] dark:border-[#CBB7FF]/60 shadow-sm'
+                      : 'bg-white/85 dark:bg-black/30 border-indigo-500/12 dark:border-white/[0.07] hover:border-[#5B4FE0]/50 dark:hover:border-white/[0.18]'
+                  }`}
+                >
+                  {/* 4x4 Interactive Mini Board Preview */}
+                  <div className="w-16 h-16 rounded-xl overflow-hidden grid grid-cols-4 grid-rows-4 shrink-0 ring-1 ring-black/15 dark:ring-white/15 shadow-sm">
+                    {Array.from({ length: 16 }).map((_, idx) => {
+                      const r = Math.floor(idx / 4);
+                      const c = idx % 4;
+                      const isLight = (r + c) % 2 === 0;
+                      const piece = MINI_PIECES[`${r}-${c}`];
+                      return (
+                        <div
+                          key={idx}
+                          className="relative flex items-center justify-center"
+                          style={{
+                            backgroundColor: isLight ? pal.lightSquare : pal.darkSquare,
+                          }}
+                        >
+                          {piece && (
+                            <PieceSvg
+                              piece={piece}
+                              className="w-[82%] h-[82%]"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold truncate">
+                        {t.boardThemes[id]}
+                      </span>
+                      {active && (
+                        <span className="w-5 h-5 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#07070A] flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                          active
+                            ? 'bg-[#D2F66A] text-[#111218] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                            : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-400'
+                        }`}
+                      >
+                        {active ? t.personalize.equippedBadge : t.personalize.freeBadge}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            {/* Future Premium Board Teasers (for Chessiks) */}
+            {PREMIUM_BOARD_TEASERS.map((teaser) => (
+              <div
+                key={teaser.id}
+                className="rounded-2xl p-3.5 border border-dashed border-indigo-500/20 dark:border-white/[0.1] bg-white/50 dark:bg-black/20 flex items-center gap-3.5 opacity-80"
+              >
+                <div className="relative w-16 h-16 rounded-xl overflow-hidden grid grid-cols-4 grid-rows-4 shrink-0 ring-1 ring-black/15 dark:ring-white/15">
+                  {Array.from({ length: 16 }).map((_, idx) => {
+                    const r = Math.floor(idx / 4);
+                    const c = idx % 4;
+                    const isLight = (r + c) % 2 === 0;
+                    return (
+                      <div
+                        key={idx}
+                        style={{ backgroundColor: isLight ? teaser.light : teaser.dark }}
+                      />
+                    );
+                  })}
+                  <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                    <Lock className="w-4 h-4 text-white" />
+                  </div>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-semibold truncate text-zinc-700 dark:text-zinc-300">
+                    {teaser.name[language]}
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A]/80 text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]">
+                      <Coins className="w-2.5 h-2.5" />
+                      {teaser.price}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-200/70 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-400">
+                      {t.personalize.soonBadge}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ================= SECTION 2: INTERFACE THEME & AUDIO ================= */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="studio-card lg:col-span-7 rounded-[24px] p-5 sm:p-6 space-y-4">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
+                02 • INTERFACE
+              </span>
+              <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+                {t.personalize.uiTitle}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {t.personalize.uiSubtitle}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => onSelectTheme('light')}
+                className={`text-left rounded-2xl p-4 border transition space-y-2.5 ${
+                  theme === 'light'
+                    ? 'bg-[#EFEDFC] border-[#5B4FE0] shadow-sm'
+                    : 'bg-white/80 dark:bg-black/30 border-indigo-500/12 dark:border-white/[0.08] hover:border-[#5B4FE0]/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-white text-[#5B4FE0] border border-indigo-500/20 flex items-center justify-center shadow-xs">
+                    <Sun className="w-4 h-4" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="w-3.5 h-3.5 rounded-full bg-white ring-1 ring-black/15" />
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#5B4FE0]" />
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#D2F66A]" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold">{t.personalize.lightThemeTitle}</div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                    {t.personalize.lightThemeDesc}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTheme('dark')}
+                className={`text-left rounded-2xl p-4 border transition space-y-2.5 ${
+                  theme === 'dark'
+                    ? 'bg-[#CBB7FF]/[0.09] border-[#CBB7FF]/60 shadow-sm'
+                    : 'bg-white/80 dark:bg-black/30 border-indigo-500/12 dark:border-white/[0.08] hover:border-[#5B4FE0]/50 dark:hover:border-white/[0.18]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-[#07070A] text-[#CBB7FF] border border-white/15 flex items-center justify-center">
+                    <Moon className="w-4 h-4" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#07070A] ring-1 ring-white/25" />
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#CBB7FF]" />
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#DE8B5C]" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold">{t.personalize.darkThemeTitle}</div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+                    {t.personalize.darkThemeDesc}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Preferences: Sound & Language */}
+          <div className="studio-card lg:col-span-5 rounded-[24px] p-5 sm:p-6 flex flex-col justify-between gap-3">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-indigo-500/10 dark:border-white/[0.07]">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">{t.personalize.soundLabel}</div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {t.personalize.soundDesc}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleSound}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition ${
+                    soundEnabled
+                      ? 'bg-[#D2F66A] text-[#111218] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-indigo-500/10 dark:border-white/[0.07]">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold">{t.personalize.languageLabel}</div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {t.personalize.languageDesc}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleLanguage}
+                  className="px-3.5 h-10 rounded-full font-mono text-xs font-bold bg-[#EFEDFC] text-[#5B4FE0] hover:bg-[#5B4FE0] hover:text-white dark:bg-white/[0.08] dark:text-[#CBB7FF] dark:hover:bg-[#CBB7FF]/20 transition shrink-0"
+                >
+                  {language.toUpperCase()}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================= SECTION 3: MODULAR UPCOMING SLOTS ================= */}
+        <section className="studio-card rounded-[24px] p-5 sm:p-6 space-y-4">
+          <div>
+            <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#5B4FE0] dark:text-[#CBB7FF]">
+              03 • ROADMAP SLOTS
+            </span>
+            <h2 className="font-display text-lg sm:text-xl font-bold tracking-tight mt-0.5">
+              {t.personalize.upcomingTitle}
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              {t.personalize.upcomingSubtitle}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {[
+              {
+                icon: <Crown className="w-4 h-4" />,
+                title: t.personalize.slotPiecesTitle,
+                desc: t.personalize.slotPiecesDesc,
+              },
+              {
+                icon: <Wand2 className="w-4 h-4" />,
+                title: t.personalize.slotEffectsTitle,
+                desc: t.personalize.slotEffectsDesc,
+              },
+              {
+                icon: <Award className="w-4 h-4" />,
+                title: t.personalize.slotProfileTitle,
+                desc: t.personalize.slotProfileDesc,
+              },
+            ].map((slot, i) => (
+              <div
+                key={i}
+                className="rounded-2xl p-4 border border-dashed border-indigo-500/20 dark:border-white/[0.1] bg-white/60 dark:bg-black/25 flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-9 h-9 rounded-xl bg-[#EFEDFC] text-[#5B4FE0] dark:bg-[#CBB7FF]/12 dark:text-[#CBB7FF] flex items-center justify-center">
+                    {slot.icon}
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-zinc-100 dark:bg-white/[0.06] text-zinc-500 dark:text-zinc-400">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    {t.personalize.soonBadge}
+                  </span>
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold">{slot.title}</h3>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                    {slot.desc}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+};

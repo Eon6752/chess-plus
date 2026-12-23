@@ -10,6 +10,7 @@ import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
 import { ModeRulesModal } from './components/ModeRulesModal';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
+import { PersonalizationHub } from './components/PersonalizationHub';
 import { RightPanel } from './components/RightPanel';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
 import { translations } from './i18n/translations';
@@ -2177,6 +2178,21 @@ export const App: React.FC = () => {
           onCancelWaitingRoom={handleCancelWaitingRoom}
           onJoinRoomByCode={handleJoinRoomByCode}
           onReturnToActiveMatch={() => setActiveTab('play')}
+        />
+      ) : activeTab === 'personalize' ? (
+        /* VIEW 3: MODULAR PERSONALIZATION & SKINS HUB */
+        <PersonalizationHub
+          language={language}
+          theme={theme}
+          onSelectTheme={setTheme}
+          boardTheme={boardTheme}
+          onSelectBoardTheme={setBoardTheme}
+          soundEnabled={soundEnabled}
+          onToggleSound={() => setSoundEnabled((v) => !v)}
+          onToggleLanguage={() => setLanguage((prev) => (prev === 'ru' ? 'en' : 'ru'))}
+          profile={profile}
+          t={t}
+          onNavigate={setActiveTab}
         />
       ) : (
         /* VIEW 3: BOARD WORKSPACE + RIGHT PANEL */

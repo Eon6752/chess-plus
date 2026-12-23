@@ -8,7 +8,8 @@ export type WorkspaceTab =
   | 'analysis'
   | 'editor'
   | 'bots'
-  | 'modes';
+  | 'modes'
+  | 'personalize';
 
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';

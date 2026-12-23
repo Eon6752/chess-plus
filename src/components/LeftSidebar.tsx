@@ -9,6 +9,7 @@ import {
   Moon,
   Palette,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Swords,
   User,
@@ -68,6 +69,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     { id: 'editor', label: t.nav.editor, icon: <SlidersHorizontal className="w-4 h-4" /> },
     { id: 'bots', label: t.nav.bots, icon: <Bot className="w-4 h-4" /> },
     { id: 'modes', label: t.nav.modes, icon: <Compass className="w-4 h-4" /> },
+    { id: 'personalize', label: t.nav.personalize, icon: <Sparkles className="w-4 h-4" /> },
   ];
 
   const boardThemeList: BoardThemeId[] = ['slate', 'tournament', 'walnut', 'stone'];
@@ -90,6 +92,19 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </button>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onSelectTab('personalize')}
+            aria-label={t.nav.personalize}
+            className={`w-8 h-8 flex items-center justify-center rounded-lg ${
+              activeTab === 'personalize'
+                ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A]'
+                : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-200'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+          </button>
+
           <button
             type="button"
             onClick={() => onSelectTab('modes')}
