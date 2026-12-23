@@ -85,6 +85,7 @@ export interface GameReviewSummary {
 export interface BotProfile {
   id: string;
   elo: number | string;
+  chessiksReward?: number;
   styleTag: 'balanced' | 'aggressive' | 'tactical' | 'chaotic' | 'human';
   available: boolean;
   avatarText: string;
@@ -118,6 +119,7 @@ export interface UserProfile {
   id: string;
   username: string;
   elo: number;
+  chessiks: number;
   is_guest: boolean;
   games_played: number;
   games_won: number;

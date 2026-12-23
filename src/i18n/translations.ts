@@ -251,6 +251,15 @@ export const translations = {
       playThisMode: 'Играть в этот режим',
       gotIt: 'Понятно',
     },
+    chessiks: {
+      name: 'Чесики',
+      short: 'Чес.',
+      skinsSoon: 'Скоро: магазин скинов',
+      winRewardTitle: 'Победа! Начислены Чесики',
+      balanceLabel: 'Баланс',
+      guestWinHint: 'Войдите в аккаунт, чтобы получать Чесики за победы над ботами',
+      openAccountBtn: 'Войти',
+    },
   },
   en: {
     appName: 'Chess+',
@@ -501,6 +510,15 @@ export const translations = {
       keyRulesLabel: 'Key Rules',
       playThisMode: 'Play This Mode',
       gotIt: 'Got it',
+    },
+    chessiks: {
+      name: 'Chessiks',
+      short: 'CHS',
+      skinsSoon: 'Coming soon: Skin Shop',
+      winRewardTitle: 'Victory! Chessiks Awarded',
+      balanceLabel: 'Balance',
+      guestWinHint: 'Sign in to earn Chessiks for defeating bots',
+      openAccountBtn: 'Sign In',
     },
   },
 } as const;

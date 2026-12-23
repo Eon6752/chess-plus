@@ -4,6 +4,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'stockfish-gm',
     elo: 3100,
+    chessiksReward: 250,
     styleTag: 'balanced',
     available: true,
     avatarText: 'SF+',
@@ -24,6 +25,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'stockfish-master',
     elo: 2400,
+    chessiksReward: 120,
     styleTag: 'balanced',
     available: true,
     avatarText: 'SF',
@@ -44,6 +46,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'berserk-ai',
     elo: 1950,
+    chessiksReward: 75,
     styleTag: 'aggressive',
     available: true,
     avatarText: 'BK',
@@ -64,6 +67,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'stockfish-club',
     elo: 1650,
+    chessiksReward: 45,
     styleTag: 'tactical',
     available: true,
     avatarText: 'C1',
@@ -84,6 +88,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'tactical-club',
     elo: 1350,
+    chessiksReward: 25,
     styleTag: 'tactical',
     available: true,
     avatarText: 'A1',
@@ -104,6 +109,7 @@ export const BOT_PROFILES: BotProfile[] = [
   {
     id: 'novice-bot',
     elo: 700,
+    chessiksReward: 10,
     styleTag: 'chaotic',
     available: true,
     avatarText: 'N0',

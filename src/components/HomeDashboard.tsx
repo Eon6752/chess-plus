@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, HelpCircle } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Coins, HelpCircle } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
 import { BOT_PROFILES, GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
@@ -417,13 +417,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     className="rounded-2xl bg-white/85 dark:bg-black/35 border border-indigo-500/10 dark:border-white/[0.07] p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono text-xs font-bold text-[#5B4FE0] dark:text-[#DE8B5C]">
                           {bot.elo}
                         </span>
                         <span className="text-xs sm:text-sm font-semibold truncate">
                           {bot.name[language]}
                         </span>
+                        {bot.chessiksReward && (
+                          <span
+                            title={`${t.chessiks.name}`}
+                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084] shrink-0"
+                          >
+                            <Coins className="w-2.5 h-2.5" />
+                            +{bot.chessiksReward}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                         {bot.subtitle[language]}

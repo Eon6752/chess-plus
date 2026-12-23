@@ -9,6 +9,7 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Coins,
   Copy,
   Crown,
   Eraser,
@@ -1191,13 +1192,22 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                         {bot.avatarText}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-sm font-semibold">
                             {bot.name[language]}
                           </span>
                           <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
                             {bot.elo}
                           </span>
+                          {bot.chessiksReward && (
+                            <span
+                              title={t.chessiks.name}
+                              className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]"
+                            >
+                              <Coins className="w-2.5 h-2.5" />
+                              +{bot.chessiksReward}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">
                           {bot.subtitle[language]}

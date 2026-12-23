@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { ArrowLeftRight, Compass, Eraser, Flame, HelpCircle, Info, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeftRight, Coins, Compass, Eraser, Flame, HelpCircle, Info, SlidersHorizontal, X } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
@@ -48,6 +48,7 @@ import { soundEngine } from './utils/sound';
 import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
 import {
   acceptChallengeAndCreateGame,
+  awardBotWinChessiks,
   createInviteRoom,
   fetchOnlineGameById,
   fetchUserProfile,
@@ -226,6 +227,13 @@ export const App: React.FC = () => {
   const [selectedBotId, setSelectedBotId] = useState<string>('tactical-club');
   const [selectedModeId, setSelectedModeId] = useState<GameModeId>('standard');
   const [rulesModalModeId, setRulesModalModeId] = useState<GameModeId | null>(null);
+  const [chessiksToast, setChessiksToast] = useState<{
+    amount: number;
+    botName: string;
+    newBalance?: number;
+    isGuestPrompt?: boolean;
+  } | null>(null);
+  const awardedMatchKeyRef = useRef<string | null>(null);
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
@@ -786,6 +794,7 @@ export const App: React.FC = () => {
     kingInCheckSquare,
     statusText,
     isGameFinished,
+    winnerColor,
   } = useMemo(() => {
     const latestPieces = parsePseudoFen(latestFen).pieces;
 
@@ -846,11 +855,19 @@ export const App: React.FC = () => {
         status = t.status.kingCapturedBlackWins;
       else if (finished && kingWinnerLatest === null) status = t.status.draw;
 
+      const fogWinner: PieceColor | null =
+        resignedSide === 'w'
+          ? 'b'
+          : resignedSide === 'b'
+          ? 'w'
+          : kingWinnerLatest;
+
       return {
         legalTargetsByFrom: map,
         kingInCheckSquare: null, // No check alerts in Fog of War!
         statusText: status,
         isGameFinished: finished,
+        winnerColor: fogWinner,
       };
     }
 
@@ -977,11 +994,27 @@ export const App: React.FC = () => {
       status = `${status} • ${t.status.check}`;
     }
 
+    const stdWinner: PieceColor | null =
+      resignedSide === 'w'
+        ? 'b'
+        : resignedSide === 'b'
+        ? 'w'
+        : hillWinnerLatest
+        ? hillWinnerLatest
+        : threeCheckWinnerLatest
+        ? threeCheckWinnerLatest
+        : latestGame.isCheckmate()
+        ? latestGame.turn() === 'w'
+          ? 'b'
+          : 'w'
+        : null;
+
     return {
       legalTargetsByFrom: map,
       kingInCheckSquare: checkSq,
       statusText: status,
       isGameFinished: finished,
+      winnerColor: stdWinner,
     };
   }, [
     effectiveModeId,
@@ -1385,6 +1418,78 @@ export const App: React.FC = () => {
     },
     [isAtLatestPly, isGameFinished, latestFen, isOnlineMatch, playerColor, commitExecutedMove]
   );
+
+  // Award Chessiks when the player defeats a bot in a fair (non-editor) match
+  useEffect(() => {
+    if (!isGameFinished || !winnerColor) {
+      awardedMatchKeyRef.current = null;
+      return;
+    }
+    if (isOnlineMatch) return;
+    if (selectedBot.styleTag === 'human' || !selectedBot.chessiksReward) return;
+    if (winnerColor !== playerColor) return;
+    if (isCustomStartPosition) return;
+    if (serializedMoves.length < 2) return;
+
+    const matchKey = `${startFen}|${selectedBot.id}|${effectiveModeId}|${serializedMoves[0]?.from}${serializedMoves[0]?.to}`;
+    if (awardedMatchKeyRef.current === matchKey) return;
+    awardedMatchKeyRef.current = matchKey;
+
+    const botLabel = selectedBot.name[language];
+    const reward = selectedBot.chessiksReward;
+
+    if (!profile) {
+      setChessiksToast({
+        amount: reward,
+        botName: botLabel,
+        isGuestPrompt: true,
+      });
+      return;
+    }
+
+    let cancelled = false;
+    awardBotWinChessiks(selectedBot.id, effectiveModeId).then((res) => {
+      if (cancelled || !res || res.awarded <= 0) return;
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              chessiks: res.newBalance,
+              games_played: prev.games_played + 1,
+              games_won: prev.games_won + 1,
+            }
+          : prev
+      );
+      setChessiksToast({
+        amount: res.awarded,
+        botName: botLabel,
+        newBalance: res.newBalance,
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isGameFinished,
+    winnerColor,
+    isOnlineMatch,
+    selectedBot,
+    playerColor,
+    isCustomStartPosition,
+    serializedMoves,
+    startFen,
+    effectiveModeId,
+    language,
+    profile?.id,
+  ]);
+
+  // Auto-dismiss Chessiks toast after 7 seconds
+  useEffect(() => {
+    if (!chessiksToast) return;
+    const timer = window.setTimeout(() => setChessiksToast(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [chessiksToast]);
 
   // Bot automatic response across ALL Modes (Fog of War, KOTH, Three-Check, Chess960, Standard!)
   useEffect(() => {
@@ -1959,6 +2064,54 @@ export const App: React.FC = () => {
         onDecline={handleDeclineIncomingChallenge}
       />
 
+      {/* Chessiks Bot Victory Reward Toast */}
+      {chessiksToast && (
+        <div className="fixed top-14 lg:top-4 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,420px)] rounded-2xl bg-white dark:bg-[#101118] border border-[#5B4FE0]/25 dark:border-[#DE8B5C]/35 shadow-2xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084] flex items-center justify-center shrink-0">
+              <Coins className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  {t.chessiks.winRewardTitle}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C] dark:text-[#07070A]">
+                  +{chessiksToast.amount} {t.chessiks.name}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                {chessiksToast.isGuestPrompt
+                  ? t.chessiks.guestWinHint
+                  : `${chessiksToast.botName} • ${t.chessiks.balanceLabel}: ${chessiksToast.newBalance}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {chessiksToast.isGuestPrompt && (
+              <button
+                type="button"
+                onClick={() => {
+                  setChessiksToast(null);
+                  setActiveTab('online');
+                }}
+                className="btn-editorial-primary px-3 py-1.5 rounded-full text-[11px] font-semibold"
+              >
+                {t.chessiks.openAccountBtn}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setChessiksToast(null)}
+              className="p-1 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Header (Mobile) / Left Sidebar (Desktop) */}
       <LeftSidebar
         activeTab={activeTab}
@@ -1975,6 +2128,7 @@ export const App: React.FC = () => {
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}
         username={profile?.username || null}
+        chessiks={profile ? profile.chessiks : null}
       />
 
       {/* VIEW 1: INITIAL HOME HUB */}

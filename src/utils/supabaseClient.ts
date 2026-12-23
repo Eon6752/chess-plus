@@ -34,12 +34,37 @@ export function nickToSyntheticEmail(username: string): string {
 export async function fetchUserProfile(userId: string): Promise<UserProfile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, elo, is_guest, games_played, games_won')
+    .select('id, username, elo, chessiks, is_guest, games_played, games_won')
     .eq('id', userId)
     .maybeSingle();
 
   if (error || !data) return null;
-  return data as UserProfile;
+  return {
+    ...(data as UserProfile),
+    chessiks: typeof data.chessiks === 'number' ? data.chessiks : 0,
+  };
+}
+
+export async function awardBotWinChessiks(
+  botId: string,
+  modeId: GameModeId = 'standard'
+): Promise<{ awarded: number; newBalance: number } | null> {
+  const { data, error } = await supabase.rpc('award_bot_win_chessiks', {
+    p_bot_id: botId,
+    p_mode_id: modeId,
+  });
+
+  if (error || !data) {
+    console.warn('[Chessiks] Failed to award bot win:', error?.message);
+    return null;
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  return {
+    awarded: Number(row.awarded) || 0,
+    newBalance: Number(row.new_balance) || 0,
+  };
 }
 
 export async function registerAccount(

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Coins,
   Compass,
   Copy,
   Globe,
@@ -391,12 +392,22 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                 <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-zinc-900" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm sm:text-base font-bold">
                     {profile.username}
                   </span>
                   <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
                     {profile.elo} ELO
+                  </span>
+                  <span
+                    title={t.chessiks.skinsSoon}
+                    className="inline-flex items-center gap-1 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084] dark:border dark:border-[#DE8B5C]/30"
+                  >
+                    <Coins className="w-3.5 h-3.5" />
+                    <span>{profile.chessiks}</span>
+                    <span className="font-sans font-semibold text-[11px]">
+                      {t.chessiks.name}
+                    </span>
                   </span>
                   {profile.is_guest && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-400">
@@ -405,7 +416,7 @@ export const OnlineLobby: React.FC<OnlineLobbyProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {t.online.subtitle}
+                  {t.online.subtitle} • {t.chessiks.skinsSoon}
                 </p>
               </div>
             </div>
