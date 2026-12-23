@@ -35,7 +35,17 @@ import {
   STANDARD_START_FEN,
 } from './utils/fenEditor';
 import { soundEngine } from './utils/sound';
+import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
 import type { WorkerRequest, WorkerResponse } from './workers/analysis.worker';
+
+const STOCKFISH_BOT_CONFIG: Record<
+  string,
+  { skillLevel: number; contempt: number; depth?: number; movetimeMs?: number }
+> = {
+  'stockfish-gm': { skillLevel: 20, contempt: 24, movetimeMs: 850 },
+  'stockfish-master': { skillLevel: 14, contempt: 15, depth: 10 },
+  'stockfish-club': { skillLevel: 6, contempt: 10, depth: 6 },
+};
 
 const EMPTY_EVAL: LiveEvalResult = {
   evalWhiteCp: 0,
@@ -136,9 +146,12 @@ export const App: React.FC = () => {
   const [orientation, setOrientation] = useState<PieceColor>('w');
   const [isBotThinking, setIsBotThinking] = useState<boolean>(false);
 
+  // Stockfish WASM instances (separate worker for Bot play & Game Review)
+  const sfBotRef = useRef<StockfishEngine | null>(null);
+  const sfReviewRef = useRef<StockfishEngine | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const workerReqIdRef = useRef<number>(1);
-  // Separate background worker for strong bots (Berserk) so the UI never freezes
+  // Separate background worker for custom Berserk engine so UI never freezes
   const botWorkerRef = useRef<Worker | null>(null);
   const botReqIdRef = useRef<number>(0);
   const botMoveHandlerRef = useRef<((msg: WorkerResponse) => void) | null>(null);
@@ -205,11 +218,18 @@ export const App: React.FC = () => {
       botMoveHandlerRef.current?.(e.data);
     };
 
+    sfBotRef.current = new StockfishEngine();
+    sfReviewRef.current = new StockfishEngine();
+
     return () => {
       worker.terminate();
       workerRef.current = null;
       botWorker.terminate();
       botWorkerRef.current = null;
+      sfBotRef.current?.terminate();
+      sfBotRef.current = null;
+      sfReviewRef.current?.terminate();
+      sfReviewRef.current = null;
     };
   }, []);
 
@@ -258,8 +278,8 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (activeTab !== 'analysis') return;
-    const worker = workerRef.current;
-    if (!worker) return;
+    const sfReview = sfReviewRef.current;
+    const fallbackWorker = workerRef.current;
 
     if (verboseMoves.length > 0) {
       if (cachedGameReview && cachedGameReview.signature === gameSignature) {
@@ -271,18 +291,53 @@ export const App: React.FC = () => {
       setIsAnalyzing(true);
       setAnalysisProgress({ completed: 0, total: verboseMoves.length });
 
-      const payload: WorkerRequest = {
-        type: 'ANALYZE_GAME',
-        requestId: reqId,
-        signature: gameSignature,
-        startFen,
-        moves: verboseMoves.map((m) => ({
-          from: m.from,
-          to: m.to,
-          promotion: m.promotion,
-        })),
-      };
-      worker.postMessage(payload);
+      const rawMoves = verboseMoves.map((m) => ({
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion,
+      }));
+
+      if (sfReview) {
+        runStockfishGameReview(
+          sfReview,
+          gameSignature,
+          startFen,
+          rawMoves,
+          (completed, total) => {
+            if (workerReqIdRef.current === reqId) {
+              setAnalysisProgress({ completed, total });
+            }
+          },
+          () => workerReqIdRef.current !== reqId
+        )
+          .then((summary) => {
+            if (workerReqIdRef.current === reqId && summary) {
+              setCachedGameReview(summary);
+              setIsAnalyzing(false);
+            }
+          })
+          .catch(() => {
+            if (workerReqIdRef.current === reqId && fallbackWorker) {
+              const payload: WorkerRequest = {
+                type: 'ANALYZE_GAME',
+                requestId: reqId,
+                signature: gameSignature,
+                startFen,
+                moves: rawMoves,
+              };
+              fallbackWorker.postMessage(payload);
+            }
+          });
+      } else if (fallbackWorker) {
+        const payload: WorkerRequest = {
+          type: 'ANALYZE_GAME',
+          requestId: reqId,
+          signature: gameSignature,
+          startFen,
+          moves: rawMoves,
+        };
+        fallbackWorker.postMessage(payload);
+      }
     } else {
       if (singleFenCache[startFen]) {
         setIsAnalyzing(false);
@@ -291,12 +346,42 @@ export const App: React.FC = () => {
       const reqId = ++workerReqIdRef.current;
       setIsAnalyzing(true);
       setAnalysisProgress({ completed: 0, total: 1 });
-      const payload: WorkerRequest = {
-        type: 'EVAL_SINGLE',
-        requestId: reqId,
-        fen: startFen,
-      };
-      worker.postMessage(payload);
+
+      if (sfReview) {
+        sfReview
+          .evaluatePosition(startFen, 11, 3)
+          .then((res) => {
+            if (workerReqIdRef.current === reqId) {
+              setSingleFenCache((prev) => ({
+                ...prev,
+                [startFen]: {
+                  evalWhiteCp: res.evalWhiteCp,
+                  mateIn: res.mateIn,
+                  bestMoveSan: res.bestMoveSan,
+                  bestMoveFrom: res.bestMoveFrom,
+                  bestMoveTo: res.bestMoveTo,
+                  topLines: res.topLines,
+                },
+              }));
+              setIsAnalyzing(false);
+            }
+          })
+          .catch(() => {
+            if (workerReqIdRef.current === reqId && fallbackWorker) {
+              fallbackWorker.postMessage({
+                type: 'EVAL_SINGLE',
+                requestId: reqId,
+                fen: startFen,
+              } satisfies WorkerRequest);
+            }
+          });
+      } else if (fallbackWorker) {
+        fallbackWorker.postMessage({
+          type: 'EVAL_SINGLE',
+          requestId: reqId,
+          fen: startFen,
+        } satisfies WorkerRequest);
+      }
     }
   }, [activeTab, gameSignature, startFen, verboseMoves, cachedGameReview, singleFenCache]);
 
@@ -494,6 +579,41 @@ export const App: React.FC = () => {
     }
 
     setIsBotThinking(true);
+
+    // Real Stockfish WASM bots (Club 1650, Master 2400, Max 3100)
+    const sfConfig = STOCKFISH_BOT_CONFIG[selectedBot.id];
+    if (sfConfig && sfBotRef.current) {
+      const reqId = ++botReqIdRef.current;
+      const fenAtRequest = game.fen();
+      sfBotRef.current
+        .getBotMove(fenAtRequest, sfConfig)
+        .then((bestMove) => {
+          if (botReqIdRef.current !== reqId) return;
+          const g = gameRef.current;
+          if (g.fen() !== fenAtRequest || !bestMove) {
+            setIsBotThinking(false);
+            return;
+          }
+          try {
+            const executed = g.move(bestMove);
+            if (executed) {
+              syncFromGameRef();
+              if (g.isGameOver()) setPostGameModalDismissed(false);
+              playSoundForMove(g, executed.flags, executed.captured);
+            }
+          } catch {
+            // ignore stale move
+          }
+          setIsBotThinking(false);
+        })
+        .catch(() => {
+          if (botReqIdRef.current === reqId) setIsBotThinking(false);
+        });
+
+      return () => {
+        botReqIdRef.current++;
+      };
+    }
 
     // Strong Berserk engine runs off-thread in its own Web Worker
     if (selectedBot.id === 'berserk-ai' && botWorkerRef.current) {

@@ -109,8 +109,8 @@ export const translations = {
     analysisPanel: {
       title: 'Разбор партии',
       subtitle: 'Мгновенная навигация после расчёта',
-      loadingTitle: 'Анализируем партию…',
-      loadingStep: 'Просчёт тактики, ловушек и жертв',
+      loadingTitle: 'Stockfish анализирует партию…',
+      loadingStep: 'Глубокий просчёт тактики, жертв (!!) и ловушек (!?)',
       startReviewBtn: 'Проанализировать партию',
       reanalyzeBtn: 'Пересчитать',
       evalLabel: 'Оценка позиции',
@@ -167,7 +167,7 @@ export const translations = {
       selectBot: 'Играть',
       comingSoon: 'В разработке',
       eloLabel: 'Рейтинг',
-      architectureNote: 'Боты подключаются модульно: базовые профили работают прямо сейчас, а движки Stockfish и кастомные алгоритмы будем добавлять поэтапно.',
+      architectureNote: 'Подключён движок Stockfish WASM (работает прямо в браузере без серверов) + кастомные характерные боты.',
     },
     modesView: {
       title: 'Игровые режимы',
@@ -287,8 +287,8 @@ export const translations = {
     analysisPanel: {
       title: 'Game Review',
       subtitle: 'Instant move stepping after one-time scan',
-      loadingTitle: 'Analyzing Game…',
-      loadingStep: 'Scanning tactics, sacrifices, and traps',
+      loadingTitle: 'Stockfish is analyzing game…',
+      loadingStep: 'Deep scan of tactics, sacrifices (!!), and traps (!?)',
       startReviewBtn: 'Analyze Game',
       reanalyzeBtn: 'Re-scan',
       evalLabel: 'Position Eval',
@@ -345,7 +345,7 @@ export const translations = {
       selectBot: 'Play',
       comingSoon: 'Planned',
       eloLabel: 'Rating',
-      architectureNote: 'Bots plug in as modular providers. Starter profiles work right now, while Stockfish WASM and custom engines will be added step by step.',
+      architectureNote: 'Powered by in-browser Stockfish WASM (zero server cost, works offline) alongside custom personality bots.',
     },
     modesView: {
       title: 'Game Modes',

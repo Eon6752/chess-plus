@@ -2,6 +2,86 @@ import { BotProfile, GameModeDefinition } from '../types/chess';
 
 export const BOT_PROFILES: BotProfile[] = [
   {
+    id: 'stockfish-gm',
+    elo: 3100,
+    styleTag: 'balanced',
+    available: true,
+    avatarText: 'SF+',
+    accentClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/35',
+    name: {
+      ru: 'Stockfish • Максимум',
+      en: 'Stockfish • Maximum',
+    },
+    subtitle: {
+      ru: 'Полная мощь движка (Skill 20)',
+      en: 'Full engine strength (Skill 20)',
+    },
+    description: {
+      ru: 'Настоящий движок Stockfish WASM в браузере на максимальной силе. Глубокий расчёт тактики, эндшпиля и позиционного давления.',
+      en: 'Full-strength Stockfish WASM running right in your browser. Deep tactical calculation, endgame precision, and positional mastery.',
+    },
+  },
+  {
+    id: 'stockfish-master',
+    elo: 2400,
+    styleTag: 'balanced',
+    available: true,
+    avatarText: 'SF',
+    accentClass: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 ring-cyan-500/30',
+    name: {
+      ru: 'Stockfish • Мастер',
+      en: 'Stockfish • Master',
+    },
+    subtitle: {
+      ru: 'Турнирный уровень мастера (Skill 14)',
+      en: 'Tournament Master strength (Skill 14)',
+    },
+    description: {
+      ru: 'Сбалансированный мастерский профиль Stockfish WASM: играет очень сильно и быстро, но оставляет редкие шансы в сложных позициях.',
+      en: 'Master-tier Stockfish WASM profile: fast and formidable play while leaving subtle chances in sharp positions.',
+    },
+  },
+  {
+    id: 'berserk-ai',
+    elo: 1950,
+    styleTag: 'aggressive',
+    available: true,
+    avatarText: 'BK',
+    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30',
+    name: {
+      ru: 'Берсерк • Атакующий',
+      en: 'Berserk • Aggressor',
+    },
+    subtitle: {
+      ru: 'Жертвует всё ради атаки на короля',
+      en: 'Sacrifices anything for a king attack',
+    },
+    description: {
+      ru: 'Агрессивный кастомный движок в фоновом потоке: двойной вес давления на короля, форсированные размены и постоянная охота за шахами.',
+      en: 'Custom aggressive engine in a background thread: double weight on king pressure, forcing captures, and relentless check hunting.',
+    },
+  },
+  {
+    id: 'stockfish-club',
+    elo: 1650,
+    styleTag: 'tactical',
+    available: true,
+    avatarText: 'C1',
+    accentClass: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 ring-violet-500/30',
+    name: {
+      ru: 'Stockfish • Клубный',
+      en: 'Stockfish • Club',
+    },
+    subtitle: {
+      ru: 'Крепкий разрядник (Skill 6)',
+      en: 'Solid club player (Skill 6)',
+    },
+    description: {
+      ru: 'Ослабленный профиль Stockfish для комфортной и напряжённой борьбы: видит базовую тактику, но иногда ошибается в длинных комбинациях.',
+      en: 'Tuned-down Stockfish profile for competitive human games: spots basic tactics while occasionally missing deep combinations.',
+    },
+  },
+  {
     id: 'tactical-club',
     elo: 1350,
     styleTag: 'tactical',
@@ -17,28 +97,8 @@ export const BOT_PROFILES: BotProfile[] = [
       en: 'Positional play & center control',
     },
     description: {
-      ru: 'Стартовый встроенный бот для проверки партий и кастомных позиций. Оценивает материал, центр и тактические взятия.',
-      en: 'Built-in starter bot for testing games and custom positions. Evaluates material, center control, and tactical captures.',
-    },
-  },
-  {
-    id: 'berserk-ai',
-    elo: 1900,
-    styleTag: 'aggressive',
-    available: true,
-    avatarText: 'BK',
-    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/30',
-    name: {
-      ru: 'Берсерк • Атакующий',
-      en: 'Berserk • Aggressor',
-    },
-    subtitle: {
-      ru: 'Жертвует всё ради атаки на короля',
-      en: 'Sacrifices anything for a king attack',
-    },
-    description: {
-      ru: 'Сильный агрессивный движок в фоновом потоке: перебор на 3–5 полуходов с форсированными разменами, двойной вес атаки на короля и любовь к шахам. Заметно сильнее остальных ботов.',
-      en: 'Strong aggressive engine in a background thread: 3–5 ply search with forcing capture lines, double weight on king attacks and a love for checks. Much stronger than the other bots.',
+      ru: 'Лёгкий позиционный бот для тренировки дебютов, контроля центра и базовых тактических ударов.',
+      en: 'Accessible positional bot for practicing openings, center control, and basic tactical strikes.',
     },
   },
   {
@@ -57,8 +117,8 @@ export const BOT_PROFILES: BotProfile[] = [
       en: 'Relaxed play with human-like mistakes',
     },
     description: {
-      ru: 'Отлично подходит для быстрой проверки нестандартных расстановок из редактора.',
-      en: 'Ideal for casually testing unusual piece setups created in the board editor.',
+      ru: 'Отлично подходит для новичков и быстрой проверки нестандартных расстановок из редактора.',
+      en: 'Ideal for beginners and casually testing unusual piece setups created in the board editor.',
     },
   },
   {
@@ -79,26 +139,6 @@ export const BOT_PROFILES: BotProfile[] = [
     description: {
       ru: 'Удобный режим для разбора вариантов, рисования стрелок и ручного разыгрывания позиций.',
       en: 'Great for exploring lines, drawing tactical arrows, and playing out custom positions manually.',
-    },
-  },
-  {
-    id: 'stockfish-master',
-    elo: 2400,
-    styleTag: 'balanced',
-    available: false,
-    avatarText: 'SF',
-    accentClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-amber-500/30',
-    name: {
-      ru: 'Stockfish WASM • Мастер',
-      en: 'Stockfish WASM • Master',
-    },
-    subtitle: {
-      ru: 'Многопоточный движок в Web Worker',
-      en: 'Multi-threaded engine in Web Worker',
-    },
-    description: {
-      ru: 'Следующий этап подключения: полноценный движок Stockfish с тонкой настройкой силы (ELO 1000–3000).',
-      en: 'Next integration milestone: full Stockfish WASM engine with adjustable strength (ELO 1000–3000).',
     },
   },
 ];
