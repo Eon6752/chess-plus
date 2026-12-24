@@ -77,8 +77,8 @@ export const BOT_PROFILES: BotProfile[] = [
     avatarImage: './icons/bot-queen-boss.jpg',
     accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/35',
     name: {
-      ru: 'Королева • Босс',
-      en: 'Queen • Boss',
+      ru: 'Sydney Sweeney',
+      en: 'Sydney Sweeney',
     },
     subtitle: {
       ru: 'Вместо 2 ладей — 2 ферзя • Награда: аватар',

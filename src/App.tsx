@@ -1726,8 +1726,8 @@ export const App: React.FC = () => {
         unlockedAvatarName:
           selectedBot.id === 'queen-boss'
             ? language === 'ru'
-              ? 'Открыта аватарка «Королева (Босс)»!'
-              : 'Unlocked "Queen (Boss)" avatar!'
+              ? 'Открыта аватарка «Sydney Sweeney»!'
+              : 'Unlocked "Sydney Sweeney" avatar!'
             : undefined,
       });
     });

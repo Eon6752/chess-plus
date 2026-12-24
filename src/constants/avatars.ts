@@ -78,7 +78,7 @@ export const AVATAR_CATALOG: AvatarDefinition[] = [
   },
   {
     id: 'boss-queen',
-    name: { ru: 'Королева (Босс)', en: 'Queen (Boss)' },
+    name: { ru: 'Sydney Sweeney', en: 'Sydney Sweeney' },
     image: './icons/bot-queen-boss.jpg',
     bgClass: 'bg-zinc-900',
     ringClass: 'ring-2 ring-rose-400/80',
