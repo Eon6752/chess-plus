@@ -269,8 +269,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     title={`${bot.name[language]} (${bot.elo})`}
                     className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1.5 transition ${
                       isSelected
-                        ? 'border-[#5B4FE0] dark:border-[#CBB7FF] bg-[#EFEDFC] dark:bg-[#CBB7FF]/12'
-                        : 'border-indigo-500/10 dark:border-white/[0.08] bg-white/85 dark:bg-black/30 hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40'
+                        ? 'border-[#5B4FE0]/60 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.06]'
+                        : 'border-indigo-500/10 dark:border-white/[0.08] bg-white/85 dark:bg-black/30 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
                     }`}
                   >
                     <span

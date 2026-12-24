@@ -1298,8 +1298,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       }}
                       className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 transition ${
                         active
-                          ? 'border-[#5B4FE0] dark:border-[#CBB7FF] bg-[#EFEDFC] dark:bg-[#CBB7FF]/12 ring-2 ring-[#5B4FE0]/25 dark:ring-[#CBB7FF]/25'
-                          : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/45 dark:hover:border-white/[0.2]'
+                          ? 'border-[#5B4FE0]/65 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.07]'
+                          : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
                       }`}
                     >
                       <span
