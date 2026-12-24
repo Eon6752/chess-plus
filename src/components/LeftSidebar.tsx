@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Swords,
   User,
+  Users,
 } from 'lucide-react';
 import { TranslationDict } from '../i18n/translations';
 import { AvatarId, BoardThemeId, Language, ThemeMode, WorkspaceTab } from '../types/chess';
@@ -36,6 +37,7 @@ interface LeftSidebarProps extends NavSharedProps {
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
   unlockedItems?: string[];
+  onOpenConstructorMode?: (mode: 'bot' | 'friend') => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -48,6 +50,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   username = null,
   avatarId = null,
   chessiks = null,
+  onOpenConstructorMode,
 }) => {
   const [playMenuOpen, setPlayMenuOpen] = useState(false);
   const flyoutRef = useRef<HTMLDivElement | null>(null);
@@ -72,19 +75,32 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     activeTab === 'editor';
 
   const playSubItems: {
+    key: string;
     id: WorkspaceTab;
+    constructorMode?: 'bot' | 'friend';
     label: string;
     desc: string;
     icon: React.ReactNode;
     badge?: number;
   }[] = [
     {
+      key: 'bot',
       id: 'bots',
+      constructorMode: 'bot',
       label: language === 'ru' ? 'С ботом' : 'Play Bots',
       desc: language === 'ru' ? 'Выбор бота, режима и цвета' : 'Pick bot, mode & color',
       icon: <Bot className="w-4 h-4" />,
     },
     {
+      key: 'friend',
+      id: 'bots',
+      constructorMode: 'friend',
+      label: language === 'ru' ? 'С другом (2 игрока)' : 'Play a Friend (2P)',
+      desc: language === 'ru' ? 'На одном экране + автоповорот' : 'Pass & Play + auto-flip',
+      icon: <Users className="w-4 h-4" />,
+    },
+    {
+      key: 'online',
       id: 'online',
       label: t.nav.online,
       desc: language === 'ru' ? 'Игроки в сети и ссылки' : 'Online players & links',
@@ -92,12 +108,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       badge: onlineCount > 0 ? onlineCount : undefined,
     },
     {
+      key: 'analysis',
       id: 'analysis',
       label: t.nav.analysis,
       desc: language === 'ru' ? 'Теория и лучшие ходы' : 'Theory & best lines',
       icon: <BarChart3 className="w-4 h-4" />,
     },
     {
+      key: 'editor',
       id: 'editor',
       label: t.nav.editor,
       desc: language === 'ru' ? 'Своя расстановка фигур' : 'Custom board setup',
@@ -105,8 +123,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     },
   ];
 
-  const handleSubSelect = (tab: WorkspaceTab) => {
-    onSelectTab(tab);
+  const handleSubSelect = (tab: WorkspaceTab, mode?: 'bot' | 'friend') => {
+    if (mode && onOpenConstructorMode) {
+      onOpenConstructorMode(mode);
+    } else {
+      onSelectTab(tab);
+    }
     setPlayMenuOpen(false);
   };
 
@@ -222,13 +244,12 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                   <div className="w-60 rounded-2xl p-2 bg-white dark:bg-[#101118] border border-indigo-500/20 dark:border-white/[0.1] shadow-2xl space-y-1">
                     {playSubItems.map((sub) => {
                       const subActive =
-                        activeTab === sub.id ||
-                        (sub.id === 'bots' && (activeTab === 'play' || activeTab === 'modes'));
+                        activeTab === sub.id && !sub.constructorMode;
                       return (
                         <button
-                          key={sub.id}
+                          key={sub.key}
                           type="button"
-                          onClick={() => handleSubSelect(sub.id)}
+                          onClick={() => handleSubSelect(sub.id, sub.constructorMode)}
                           className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition ${
                             subActive
                               ? 'bg-[#EFEDFC] text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]'

@@ -260,6 +260,9 @@ export const App: React.FC = () => {
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
   const [analysisMode, setAnalysisMode] = useState<'live' | 'review'>('live');
   const [isLiveEvaluating, setIsLiveEvaluating] = useState<boolean>(false);
+  const [constructorMode, setConstructorMode] = useState<'bot' | 'friend'>('bot');
+  const [autoFlipLocal2P, setAutoFlipLocal2P] = useState<boolean>(true);
+  const [local2PShowEval, setLocal2PShowEval] = useState<boolean>(false);
 
   // ================= AUTH & ONLINE MULTIPLAYER STATE =================
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1178,13 +1181,42 @@ export const App: React.FC = () => {
     fogViewerColor,
   ]);
 
-  // Analysis Tab: Live Stockfish Theory Evaluation OR Full Post-Game Review
+  const isLocal2PEvalActive =
+    activeTab === 'play' &&
+    !isOnlineMatch &&
+    selectedBot.styleTag === 'human' &&
+    local2PShowEval &&
+    effectiveModeId !== 'fog-of-war';
+
+  // Auto-flip board after each move in 2-Player Local ("Play with Friend") mode
   useEffect(() => {
-    if (activeTab !== 'analysis') return;
+    if (
+      isOnlineMatch ||
+      activeTab !== 'play' ||
+      selectedBot.styleTag !== 'human' ||
+      !autoFlipLocal2P ||
+      isGameFinished
+    ) {
+      return;
+    }
+    const turn = parsePseudoFen(viewedFen).turn;
+    setOrientation(turn);
+  }, [
+    isOnlineMatch,
+    activeTab,
+    selectedBot.styleTag,
+    autoFlipLocal2P,
+    isGameFinished,
+    viewedFen,
+  ]);
+
+  // Analysis Tab & Local 2P Optional Eval: Live Stockfish Evaluation OR Full Post-Game Review
+  useEffect(() => {
+    if (activeTab !== 'analysis' && !isLocal2PEvalActive) return;
     const sfReview = sfReviewRef.current;
     const fallbackWorker = workerRef.current;
 
-    if (analysisMode === 'review' && serializedMoves.length > 0) {
+    if (activeTab === 'analysis' && analysisMode === 'review' && serializedMoves.length > 0) {
       setIsLiveEvaluating(false);
       if (cachedGameReview && cachedGameReview.signature === gameSignature) {
         setIsAnalyzing(false);
@@ -1274,6 +1306,7 @@ export const App: React.FC = () => {
     }
   }, [
     activeTab,
+    isLocal2PEvalActive,
     analysisMode,
     gameSignature,
     startFen,
@@ -1289,8 +1322,9 @@ export const App: React.FC = () => {
       : null;
 
   const instantCachedEval: LiveEvalResult = useMemo(() => {
-    if (activeTab !== 'analysis') return EMPTY_EVAL;
+    if (activeTab !== 'analysis' && !isLocal2PEvalActive) return EMPTY_EVAL;
     if (
+      activeTab === 'analysis' &&
       analysisMode === 'review' &&
       activeGameReview &&
       activeGameReview.plyEvals[activePly]
@@ -1300,12 +1334,13 @@ export const App: React.FC = () => {
     if (singleFenCache[viewedFen]) {
       return singleFenCache[viewedFen];
     }
-    if (activeGameReview && activeGameReview.plyEvals[activePly]) {
+    if (activeTab === 'analysis' && activeGameReview && activeGameReview.plyEvals[activePly]) {
       return activeGameReview.plyEvals[activePly];
     }
     return EMPTY_EVAL;
   }, [
     activeTab,
+    isLocal2PEvalActive,
     analysisMode,
     activeGameReview,
     activePly,
@@ -2128,6 +2163,7 @@ export const App: React.FC = () => {
   const handleQuickPlayWithBot = (botId: string) => {
     setActiveOnlineGame(null);
     setSelectedBotId(botId);
+    setConstructorMode('bot');
     setActiveTab('bots');
   };
 
@@ -2157,7 +2193,9 @@ export const App: React.FC = () => {
 
   const isEditorMode = activeTab === 'editor';
   const isCatalogTab = activeTab === 'bots' || activeTab === 'modes';
-  const shouldShowEvalBar = activeTab === 'analysis' && !isAnalyzing && showEvalBar;
+  const shouldShowEvalBar =
+    (activeTab === 'analysis' && !(analysisMode === 'review' && isAnalyzing) && showEvalBar) ||
+    isLocal2PEvalActive;
   const displayedPieces = isEditorMode ? editorPieces : playPieces;
   const material = useMemo(
     () => computeMaterialAndCaptures(displayedPieces),
@@ -2334,6 +2372,10 @@ export const App: React.FC = () => {
         boardTheme={boardTheme}
         onSelectBoardTheme={setBoardTheme}
         unlockedItems={unlockedItems}
+        onOpenConstructorMode={(mode) => {
+          setConstructorMode(mode);
+          setActiveTab('bots');
+        }}
         t={t}
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}
@@ -2840,6 +2882,12 @@ export const App: React.FC = () => {
             selectedModeId={effectiveModeId}
             onSelectMode={handleSelectModeAndStart}
             onShowModeRules={setRulesModalModeId}
+            constructorMode={constructorMode}
+            onChangeConstructorMode={setConstructorMode}
+            autoFlipLocal2P={autoFlipLocal2P}
+            onToggleAutoFlipLocal2P={() => setAutoFlipLocal2P((v) => !v)}
+            local2PShowEval={local2PShowEval}
+            onToggleLocal2PShowEval={() => setLocal2PShowEval((v) => !v)}
             onStartConstructedMatch={handleStartConstructedMatch}
           />
         </div>

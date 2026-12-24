@@ -28,6 +28,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Undo2,
+  Users,
 } from 'lucide-react';
 import { BOT_PROFILES, GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
@@ -110,6 +111,12 @@ interface RightPanelProps {
   selectedModeId: GameModeId;
   onSelectMode: (modeId: GameModeId) => void;
   onShowModeRules: (modeId: GameModeId) => void;
+  constructorMode: 'bot' | 'friend';
+  onChangeConstructorMode: (mode: 'bot' | 'friend') => void;
+  autoFlipLocal2P: boolean;
+  onToggleAutoFlipLocal2P: () => void;
+  local2PShowEval: boolean;
+  onToggleLocal2PShowEval: () => void;
   onStartConstructedMatch: (
     botId: string,
     modeId: GameModeId,
@@ -197,18 +204,29 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   selectedModeId,
   onSelectMode,
   onShowModeRules,
+  constructorMode,
+  onChangeConstructorMode,
+  autoFlipLocal2P,
+  onToggleAutoFlipLocal2P,
+  local2PShowEval,
+  onToggleLocal2PShowEval,
   onStartConstructedMatch,
 }) => {
+  const aiBots = BOT_PROFILES.filter((b) => b.styleTag !== 'human');
   const [copiedFen, setCopiedFen] = useState(false);
   const [fenDraft, setFenDraft] = useState(editorFen);
   const [fenInputError, setFenInputError] = useState(false);
-  const [draftBotId, setDraftBotId] = useState<string>(selectedBot.id);
+  const [draftBotId, setDraftBotId] = useState<string>(
+    selectedBot.styleTag === 'human' ? aiBots[0].id : selectedBot.id
+  );
   const [draftModeId, setDraftModeId] = useState<GameModeId>(selectedModeId);
   const [draftColorPref, setDraftColorPref] = useState<ColorPreference>(playerColor);
 
   useEffect(() => {
-    setDraftBotId(selectedBot.id);
-  }, [selectedBot.id]);
+    if (selectedBot.styleTag !== 'human') {
+      setDraftBotId(selectedBot.id);
+    }
+  }, [selectedBot.id, selectedBot.styleTag]);
 
   useEffect(() => {
     setDraftModeId(selectedModeId);
@@ -371,6 +389,39 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     </p>
                   </div>
                 </div>
+
+                {selectedBot.styleTag === 'human' && (
+                  <div className="mt-2.5 pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={onToggleAutoFlipLocal2P}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+                        autoFlipLocal2P
+                          ? 'bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]'
+                          : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      <ArrowLeftRight className="w-3 h-3" />
+                      <span>
+                        {language === 'ru' ? 'Автоповорот' : 'Auto-flip'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleLocal2PShowEval}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium transition ${
+                        local2PShowEval
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      <BarChart3 className="w-3 h-3" />
+                      <span>
+                        {language === 'ru' ? 'Оценка' : 'Eval Bar'}
+                      </span>
+                    </button>
+                  </div>
+                )}
 
                 {selectedBot.styleTag !== 'human' && (
                   <div className="mt-2.5 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
@@ -1224,10 +1275,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         </div>
       )}
 
-      {/* ================= MATCH CONSTRUCTOR (Chess.com-style Bot Grid + Mode + Color -> Play) ================= */}
+      {/* ================= MATCH CONSTRUCTOR (Bot vs Friend / Pass & Play) ================= */}
       {activeTab === 'bots' && (() => {
         const focusedBot =
-          BOT_PROFILES.find((b) => b.id === draftBotId) || BOT_PROFILES[0];
+          aiBots.find((b) => b.id === draftBotId) || aiBots[0];
         const focusedMode =
           GAME_MODES.find((m) => m.id === draftModeId) || GAME_MODES[0];
 
@@ -1238,83 +1289,194 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 {language === 'ru' ? 'Конструктор партии' : 'Game Setup'}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                {language === 'ru'
-                  ? 'Выберите бота, режим и цвет, затем нажмите «Играть»'
-                  : 'Choose a bot, mode, and side, then press Play'}
+                {constructorMode === 'bot'
+                  ? language === 'ru'
+                    ? 'Выберите бота, режим и цвет, затем нажмите «Играть»'
+                    : 'Choose a bot, mode, and side, then press Play'
+                  : language === 'ru'
+                  ? 'Локальная игра вдвоём на одном устройстве'
+                  : 'Local Pass & Play match on one screen'}
               </p>
             </div>
 
-            {/* Selected Bot Details Card (revealed on square tile click!) */}
-            <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 space-y-2 shrink-0">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-11 h-11 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-sm shrink-0 ${focusedBot.accentClass}`}
-                >
-                  {focusedBot.avatarText}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-sm font-bold truncate">
-                      {focusedBot.name[language]}
-                    </span>
-                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/40 text-zinc-800 dark:text-zinc-200">
-                      {focusedBot.elo}
-                    </span>
-                    {focusedBot.chessiksReward && (
-                      <span
-                        title={t.chessiks.name}
-                        className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084]"
-                      >
-                        <Coins className="w-2.5 h-2.5" />+{focusedBot.chessiksReward}
-                      </span>
-                    )}
+            {/* 2-Tab Switcher: With Bot vs With Friend (2P) */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
+              <button
+                type="button"
+                onClick={() => onChangeConstructorMode('bot')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  constructorMode === 'bot'
+                    ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                {language === 'ru' ? 'С ботом' : 'Vs Bot'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeConstructorMode('friend')}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                  constructorMode === 'friend'
+                    ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                {language === 'ru' ? 'С другом (2P)' : 'With Friend (2P)'}
+              </button>
+            </div>
+
+            {constructorMode === 'bot' ? (
+              <>
+                {/* Selected Bot Details Card */}
+                <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 space-y-2 shrink-0">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-11 h-11 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-sm shrink-0 ${focusedBot.accentClass}`}
+                    >
+                      {focusedBot.avatarText}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold truncate">
+                          {focusedBot.name[language]}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/40 text-zinc-800 dark:text-zinc-200">
+                          {focusedBot.elo}
+                        </span>
+                        {focusedBot.chessiksReward && (
+                          <span
+                            title={t.chessiks.name}
+                            className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084]"
+                          >
+                            <Coins className="w-2.5 h-2.5" />+{focusedBot.chessiksReward}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
+                        {focusedBot.subtitle[language]}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
-                    {focusedBot.subtitle[language]}
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                    {focusedBot.description[language]}
                   </p>
                 </div>
-              </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                {focusedBot.description[language]}
-              </p>
-            </div>
 
-            {/* Square Bot Tiles Grid */}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                {t.playPanel.opponent}
+                {/* Square AI Bot Tiles Grid */}
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                    {t.playPanel.opponent}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {aiBots.map((bot) => {
+                      const active = focusedBot.id === bot.id;
+                      const shortLabel = bot.name[language].split('•')[0].trim();
+                      return (
+                        <button
+                          key={bot.id}
+                          type="button"
+                          onClick={() => {
+                            setDraftBotId(bot.id);
+                            onSelectBot(bot.id);
+                          }}
+                          className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 transition ${
+                            active
+                              ? 'border-[#5B4FE0]/65 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.07]'
+                              : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
+                          }`}
+                        >
+                          <span
+                            className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
+                          >
+                            {bot.avatarText}
+                          </span>
+                          <span className="text-[10px] font-semibold truncate max-w-full text-zinc-700 dark:text-zinc-300">
+                            {shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* Friend (2 Players Pass & Play) Card + Settings */
+              <div className="space-y-2.5">
+                <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold">
+                      {language === 'ru' ? 'Игра с другом (2 игрока)' : 'Play with a Friend (2P)'}
+                    </div>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+                      {language === 'ru'
+                        ? 'Делайте ходы по очереди за белых и чёрных на одном экране'
+                        : 'Take turns playing White and Black on the same device'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Toggle 1: Auto-flip board after each move */}
+                <button
+                  type="button"
+                  onClick={onToggleAutoFlipLocal2P}
+                  className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18] transition text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">
+                      {language === 'ru'
+                        ? 'Поворачивать доску после хода'
+                        : 'Flip board after each move'}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {language === 'ru'
+                        ? 'Удобно играть вдвоём за телефоном или в «Туман войны»'
+                        : 'Great for passing a phone or playing Fog of War'}
+                    </p>
+                  </div>
+                  <span
+                    className={`w-10 h-6 rounded-full p-0.5 transition shrink-0 flex items-center ${
+                      autoFlipLocal2P
+                        ? 'bg-[#5B4FE0] dark:bg-[#CBB7FF] justify-end'
+                        : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white dark:bg-[#07070A] shadow-xs" />
+                  </span>
+                </button>
+
+                {/* Toggle 2: Live Position Evaluation (Eval Bar) */}
+                <button
+                  type="button"
+                  onClick={onToggleLocal2PShowEval}
+                  className="w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18] transition text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">
+                      {language === 'ru'
+                        ? 'Оценка позиции (Stockfish)'
+                        : 'Live position evaluation'}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {language === 'ru'
+                        ? 'Показывать шкалу перевеса во время партии'
+                        : 'Show the live Stockfish evaluation bar during play'}
+                    </p>
+                  </div>
+                  <span
+                    className={`w-10 h-6 rounded-full p-0.5 transition shrink-0 flex items-center ${
+                      local2PShowEval
+                        ? 'bg-emerald-500 justify-end'
+                        : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                  </span>
+                </button>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {BOT_PROFILES.map((bot) => {
-                  const active = draftBotId === bot.id;
-                  const shortLabel = bot.name[language].split('•')[0].trim();
-                  return (
-                    <button
-                      key={bot.id}
-                      type="button"
-                      onClick={() => {
-                        setDraftBotId(bot.id);
-                        onSelectBot(bot.id);
-                      }}
-                      className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 transition ${
-                        active
-                          ? 'border-[#5B4FE0]/65 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.07]'
-                          : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
-                      }`}
-                    >
-                      <span
-                        className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
-                      >
-                        {bot.avatarText}
-                      </span>
-                      <span className="text-[10px] font-semibold truncate max-w-full text-zinc-700 dark:text-zinc-300">
-                        {shortLabel}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            )}
 
             {/* Game Mode Picker with ? Rules Hint */}
             <div className="space-y-1.5">
@@ -1352,8 +1514,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             </div>
 
-            {/* Side / Color Picker */}
-            {focusedBot.styleTag !== 'human' && (
+            {/* Side / Color Picker (only for Bot mode) */}
+            {constructorMode === 'bot' && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                   {t.online.colorPrefLabel}
@@ -1388,12 +1550,20 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  onStartConstructedMatch(draftBotId, draftModeId, draftColorPref)
+                  constructorMode === 'friend'
+                    ? onStartConstructedMatch('local-human', draftModeId, 'w')
+                    : onStartConstructedMatch(focusedBot.id, draftModeId, draftColorPref)
                 }
                 className="btn-editorial-primary w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold shadow-md transition"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>{t.nav.play}</span>
+                <span>
+                  {constructorMode === 'friend'
+                    ? language === 'ru'
+                      ? 'Играть с другом'
+                      : 'Play with Friend'
+                    : t.nav.play}
+                </span>
               </button>
             </div>
           </div>
