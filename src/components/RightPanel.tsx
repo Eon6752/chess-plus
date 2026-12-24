@@ -370,11 +370,19 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             ) : (
               <>
                 <div className="flex items-center gap-3">
-                  <div
-                    className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${selectedBot.accentClass}`}
-                  >
-                    {selectedBot.avatarText}
-                  </div>
+                  {selectedBot.avatarImage ? (
+                    <img
+                      src={selectedBot.avatarImage}
+                      alt={selectedBot.name[language]}
+                      className="w-9 h-9 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/15 shrink-0"
+                    />
+                  ) : (
+                    <div
+                      className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${selectedBot.accentClass}`}
+                    >
+                      {selectedBot.avatarText}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold truncate">
@@ -1330,11 +1338,19 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 {/* Selected Bot Details Card */}
                 <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 space-y-2 shrink-0">
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`w-11 h-11 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-sm shrink-0 ${focusedBot.accentClass}`}
-                    >
-                      {focusedBot.avatarText}
-                    </div>
+                    {focusedBot.avatarImage ? (
+                      <img
+                        src={focusedBot.avatarImage}
+                        alt={focusedBot.name[language]}
+                        className="w-12 h-12 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/15 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className={`w-11 h-11 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-sm shrink-0 ${focusedBot.accentClass}`}
+                      >
+                        {focusedBot.avatarText}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-sm font-bold truncate">
@@ -1385,11 +1401,19 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                               : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
                           }`}
                         >
-                          <span
-                            className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
-                          >
-                            {bot.avatarText}
-                          </span>
+                          {bot.avatarImage ? (
+                            <img
+                              src={bot.avatarImage}
+                              alt={bot.name[language]}
+                              className="w-11 h-11 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/15"
+                            />
+                          ) : (
+                            <span
+                              className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
+                            >
+                              {bot.avatarText}
+                            </span>
+                          )}
                           <span className="text-[10px] font-semibold truncate max-w-full text-zinc-700 dark:text-zinc-300">
                             {shortLabel}
                           </span>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="atlasGlow" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.28"/>
+      <stop offset="58%" stop-color="#4F46E5" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#09090D" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Deep Obsidian Square Canvas -->
+  <rect width="512" height="512" fill="#09090D"/>
+  <rect width="512" height="512" fill="url(#atlasGlow)"/>
+
+  <!-- Astrolabe / Tactical Compass Outer Ring -->
+  <circle cx="256" cy="256" r="164" fill="none" stroke="#818CF8" stroke-width="10" stroke-opacity="0.88"/>
+  <circle cx="256" cy="256" r="134" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.22" stroke-dasharray="12 12"/>
+
+  <!-- 4 Cardinal Tactical Compass Spikes (N, E, S, W) -->
+  <polygon points="256,56 270,104 242,104" fill="#818CF8"/>
+  <polygon points="256,456 270,408 242,408" fill="#818CF8"/>
+  <polygon points="56,256 104,242 104,270" fill="#818CF8"/>
+  <polygon points="456,256 408,242 408,270" fill="#818CF8"/>
+
+  <!-- 4 Diagonal Tick Marks -->
+  <line x1="128" y1="128" x2="150" y2="150" stroke="#818CF8" stroke-width="8" stroke-linecap="round"/>
+  <line x1="384" y1="128" x2="362" y2="150" stroke="#818CF8" stroke-width="8" stroke-linecap="round"/>
+  <line x1="128" y1="384" x2="150" y2="362" stroke="#818CF8" stroke-width="8" stroke-linecap="round"/>
+  <line x1="384" y1="384" x2="362" y2="362" stroke="#818CF8" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Bold Minimalist White Chess Knight Centerpiece -->
+  <path fill="#FFFFFF" d="M188 352 h136 v22 H188 Z"/>
+  <path fill="#FFFFFF" d="M198 338 L216 266 C222 244 210 232 194 236 L176 244 L166 220 L214 166 L224 136 L252 152 C292 156 322 186 322 232 C322 268 304 294 298 338 Z"/>
+  <!-- Minimalist Indigo Tactical Eye / Core -->
+  <polygon points="236,184 252,194 236,204 226,194" fill="#818CF8"/>
+</svg>

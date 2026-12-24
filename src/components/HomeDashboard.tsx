@@ -273,11 +273,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         : 'border-indigo-500/10 dark:border-white/[0.08] bg-white/85 dark:bg-black/30 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.2]'
                     }`}
                   >
-                    <span
-                      className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
-                    >
-                      {bot.avatarText}
-                    </span>
+                    {bot.avatarImage ? (
+                      <img
+                        src={bot.avatarImage}
+                        alt={bot.name[language]}
+                        className="w-11 h-11 rounded-xl object-cover ring-1 ring-black/10 dark:ring-white/15"
+                      />
+                    ) : (
+                      <span
+                        className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
+                      >
+                        {bot.avatarText}
+                      </span>
+                    )}
                     <span className="text-[10px] font-semibold truncate max-w-full">
                       {shortLabel}
                     </span>

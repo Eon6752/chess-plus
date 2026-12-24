@@ -107,6 +107,7 @@ export interface BotProfile {
   styleTag: 'balanced' | 'aggressive' | 'tactical' | 'chaotic' | 'human';
   available: boolean;
   avatarText: string;
+  avatarImage?: string;
   accentClass: string;
   name: Record<Language, string>;
   subtitle: Record<Language, string>;

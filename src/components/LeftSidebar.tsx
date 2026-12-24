@@ -141,9 +141,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           onClick={() => onSelectTab('home')}
           className="flex items-center gap-2 focus:outline-none"
         >
-          <div className="w-7 h-7 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#0B0A10] flex items-center justify-center font-display font-bold text-[10px] tracking-tight">
-            C+
-          </div>
+          <img
+            src="./icons/logo.jpg"
+            alt={t.appName}
+            className="w-7 h-7 rounded-lg object-cover ring-1 ring-black/15 dark:ring-white/15 shrink-0"
+          />
           <span className="font-display text-xs font-bold tracking-tight">
             {t.appName}
           </span>
@@ -180,9 +182,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             }}
             className="flex items-center gap-2.5 px-2 py-1 text-left focus:outline-none group"
           >
-            <div className="w-8 h-8 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#0B0A10] flex items-center justify-center font-display font-bold text-xs tracking-tight group-hover:scale-105 transition-transform">
-              C+
-            </div>
+            <img
+              src="./icons/logo.jpg"
+              alt={t.appName}
+              className="w-8 h-8 rounded-xl object-cover ring-1 ring-black/15 dark:ring-white/15 group-hover:scale-105 transition-transform shrink-0"
+            />
             <span className="font-display text-sm font-bold tracking-tight">
               {t.appName}
             </span>
