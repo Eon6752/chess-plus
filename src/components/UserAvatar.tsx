@@ -30,7 +30,13 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     <div
       className={`inline-flex items-center justify-center shrink-0 ring-1 overflow-hidden select-none font-mono font-bold text-[#5B4FE0] dark:text-[#CBB7FF] ${SIZE_CLASSES[size]} ${def.bgClass} ${def.ringClass} ${className}`}
     >
-      {def.piece ? (
+      {def.image ? (
+        <img
+          src={def.image}
+          alt={def.name.en}
+          className="w-full h-full object-cover"
+        />
+      ) : def.piece ? (
         <PieceSvg piece={def.piece} className="w-[78%] h-[78%]" />
       ) : (
         <span>{initials}</span>

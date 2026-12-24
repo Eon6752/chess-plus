@@ -4,9 +4,11 @@ export interface AvatarDefinition {
   id: AvatarId;
   name: Record<Language, string>;
   piece?: BoardPiece;
+  image?: string;
   bgClass: string;
   ringClass: string;
   price?: number;
+  unlockByBotId?: string;
 }
 
 export const AVATAR_CATALOG: AvatarDefinition[] = [
@@ -74,6 +76,14 @@ export const AVATAR_CATALOG: AvatarDefinition[] = [
     ringClass: 'ring-2 ring-[#D2F66A]/90',
     price: 250,
   },
+  {
+    id: 'boss-queen',
+    name: { ru: 'Королева (Босс)', en: 'Queen (Boss)' },
+    image: './icons/bot-queen-boss.jpg',
+    bgClass: 'bg-zinc-900',
+    ringClass: 'ring-2 ring-rose-400/80',
+    unlockByBotId: 'queen-boss',
+  },
 ];
 
 export const DEFAULT_AVATAR_ID: AvatarId = 'piece-knight';
@@ -91,5 +101,5 @@ export function avatarToItemId(id: AvatarId): string {
 
 export function isPremiumAvatar(id: AvatarId): boolean {
   const def = AVATAR_CATALOG.find((a) => a.id === id);
-  return Boolean(def?.price && def.price > 0);
+  return Boolean((def?.price && def.price > 0) || def?.unlockByBotId);
 }

@@ -96,8 +96,34 @@ const STOCKFISH_BOT_CONFIG: Record<
 > = {
   'stockfish-gm': { skillLevel: 20, contempt: 24, movetimeMs: 850 },
   'stockfish-master': { skillLevel: 14, contempt: 15, depth: 10 },
+  'queen-boss': { skillLevel: 7, contempt: 22, depth: 7 },
   'stockfish-club': { skillLevel: 6, contempt: 10, depth: 6 },
 };
+
+function applyBotHandicapToFen(
+  baseFen: string,
+  botId: string,
+  humanColor: PieceColor
+): string {
+  if (botId !== 'queen-boss') return baseFen;
+  const parts = baseFen.split(' ');
+  const ranks = parts[0].split('/');
+  let castling = parts[2] || '-';
+
+  if (humanColor === 'w') {
+    // Bot plays Black -> replace Black's rooks on rank 8 with Queens
+    ranks[0] = ranks[0].replace(/r/g, 'q');
+    castling = castling.replace(/[kq]/g, '') || '-';
+  } else {
+    // Bot plays White -> replace White's rooks on rank 1 with Queens
+    ranks[7] = ranks[7].replace(/R/g, 'Q');
+    castling = castling.replace(/[KQ]/g, '') || '-';
+  }
+
+  parts[0] = ranks.join('/');
+  parts[2] = castling;
+  return parts.join(' ');
+}
 
 const EMPTY_EVAL: LiveEvalResult = {
   evalWhiteCp: 0,
@@ -253,6 +279,7 @@ export const App: React.FC = () => {
     botName: string;
     newBalance?: number;
     isGuestPrompt?: boolean;
+    unlockedAvatarName?: string;
   } | null>(null);
   const awardedMatchKeyRef = useRef<string | null>(null);
 
@@ -1687,10 +1714,21 @@ export const App: React.FC = () => {
             }
           : prev
       );
+      if (selectedBot.id === 'queen-boss') {
+        setUnlockedItems((prev) =>
+          prev.includes('avatar:boss-queen') ? prev : [...prev, 'avatar:boss-queen']
+        );
+      }
       setChessiksToast({
         amount: res.awarded,
         botName: botLabel,
         newBalance: res.newBalance,
+        unlockedAvatarName:
+          selectedBot.id === 'queen-boss'
+            ? language === 'ru'
+              ? 'Открыта аватарка «Королева (Босс)»!'
+              : 'Unlocked "Queen (Boss)" avatar!'
+            : undefined,
       });
     });
 
@@ -2177,8 +2215,9 @@ export const App: React.FC = () => {
     setActiveOnlineGame(null);
     setSelectedBotId(botId);
     setSelectedModeId(modeId);
-    const initialFen =
+    const baseFen =
       modeId === 'chess960' ? generateChess960Fen() : STANDARD_START_FEN;
+    const initialFen = applyBotHandicapToFen(baseFen, botId, resolvedColor);
     startFreshLocalGame(initialFen, resolvedColor, false, modeId);
     setActiveTab('play');
   };
@@ -2330,6 +2369,8 @@ export const App: React.FC = () => {
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                 {chessiksToast.isGuestPrompt
                   ? t.chessiks.guestWinHint
+                  : chessiksToast.unlockedAvatarName
+                  ? `${chessiksToast.unlockedAvatarName} • ${t.chessiks.balanceLabel}: ${chessiksToast.newBalance}`
                   : `${chessiksToast.botName} • ${t.chessiks.balanceLabel}: ${chessiksToast.newBalance}`}
               </p>
             </div>
@@ -2450,6 +2491,12 @@ export const App: React.FC = () => {
           profile={profile}
           t={t}
           onNavigate={setActiveTab}
+          onChallengeBot={(botId) => {
+            setActiveOnlineGame(null);
+            setSelectedBotId(botId);
+            setConstructorMode('bot');
+            setActiveTab('bots');
+          }}
         />
       ) : (
         /* VIEW 3: BOARD WORKSPACE + RIGHT PANEL */
@@ -2781,7 +2828,18 @@ export const App: React.FC = () => {
                 activePly={activePly}
                 isGameFinished={isGameFinished}
                 onStepToPly={setActivePly}
-                onNewGame={() => startFreshLocalGame(STANDARD_START_FEN, playerColor, false)}
+                onNewGame={() => {
+              const baseFen =
+                effectiveModeId === 'chess960'
+                  ? generateChess960Fen()
+                  : STANDARD_START_FEN;
+              const nextFen = applyBotHandicapToFen(
+                baseFen,
+                selectedBot.id,
+                playerColor
+              );
+              startFreshLocalGame(nextFen, playerColor, false);
+            }}
                 onUndoMove={handleUndoMove}
                 onResignOrFinishGame={handleResignOrFinishGame}
                 onLaunchPostGameReview={handleLaunchPostGameReview}
@@ -2847,7 +2905,18 @@ export const App: React.FC = () => {
             activePly={activePly}
             isGameFinished={isGameFinished}
             onStepToPly={setActivePly}
-            onNewGame={() => startFreshLocalGame(STANDARD_START_FEN, playerColor, false)}
+            onNewGame={() => {
+              const baseFen =
+                effectiveModeId === 'chess960'
+                  ? generateChess960Fen()
+                  : STANDARD_START_FEN;
+              const nextFen = applyBotHandicapToFen(
+                baseFen,
+                selectedBot.id,
+                playerColor
+              );
+              startFreshLocalGame(nextFen, playerColor, false);
+            }}
             onResignOrFinishGame={handleResignOrFinishGame}
             onLaunchPostGameReview={handleLaunchPostGameReview}
             onUndoMove={handleUndoMove}

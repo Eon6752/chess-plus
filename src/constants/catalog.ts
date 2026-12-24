@@ -68,6 +68,28 @@ export const BOT_PROFILES: BotProfile[] = [
     },
   },
   {
+    id: 'queen-boss',
+    elo: 1669,
+    chessiksReward: 150,
+    styleTag: 'aggressive',
+    available: true,
+    avatarText: '3Q',
+    avatarImage: './icons/bot-queen-boss.jpg',
+    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/35',
+    name: {
+      ru: 'Королева • Босс',
+      en: 'Queen • Boss',
+    },
+    subtitle: {
+      ru: 'Вместо 2 ладей — 2 ферзя • Награда: аватар',
+      en: '2 extra Queens instead of Rooks • Reward: Avatar',
+    },
+    description: {
+      ru: 'Особый босс-испытание (1669 ELO): выходит на доску с тремя ферзями вместо двух ладей. Победите её, чтобы навсегда открыть эту аватарку в разделе «Оформление»!',
+      en: 'Special boss challenge (1669 ELO): starts with 3 Queens instead of Rooks. Defeat her to permanently unlock her exclusive profile avatar!',
+    },
+  },
+  {
     id: 'stockfish-club',
     elo: 1650,
     chessiksReward: 45,

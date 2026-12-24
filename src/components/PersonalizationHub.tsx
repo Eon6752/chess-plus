@@ -7,6 +7,7 @@ import {
   Lock,
   Moon,
   Sun,
+  Swords,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -49,6 +50,7 @@ interface PersonalizationHubProps {
   profile: UserProfile | null;
   t: TranslationDict;
   onNavigate: (tab: WorkspaceTab) => void;
+  onChallengeBot?: (botId: string) => void;
 }
 
 const MINI_PIECES: Record<string, { color: 'w' | 'b'; type: 'k' | 'q' | 'r' | 'n' }> = {
@@ -75,6 +77,7 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   profile,
   t,
   onNavigate,
+  onChallengeBot,
 }) => {
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -366,7 +369,8 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {AVATAR_CATALOG.map((av) => {
-              const isPremium = Boolean(av.price && av.price > 0);
+              const isBossUnlock = Boolean(av.unlockByBotId);
+              const isPremium = Boolean(av.price && av.price > 0) || isBossUnlock;
               const itemId = avatarToItemId(av.id);
               const isOwned = !isPremium || unlockedItems.includes(itemId);
               const active = isOwned && avatarId === av.id;
@@ -444,7 +448,22 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
                       {av.name[language]}
                     </div>
 
-                    {!profile ? (
+                    {isBossUnlock && av.unlockByBotId ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChallengeBot
+                            ? onChallengeBot(av.unlockByBotId!)
+                            : onNavigate('bots')
+                        }
+                        className="w-full inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-600 hover:bg-rose-500 hover:text-white dark:bg-rose-500/20 dark:text-rose-300 dark:hover:bg-rose-500 dark:hover:text-white transition"
+                      >
+                        <Swords className="w-2.5 h-2.5 shrink-0" />
+                        <span className="truncate">
+                          {language === 'ru' ? 'Победить босса' : 'Beat Boss'}
+                        </span>
+                      </button>
+                    ) : !profile ? (
                       <button
                         type="button"
                         onClick={() => onNavigate('online')}

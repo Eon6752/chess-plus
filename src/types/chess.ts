@@ -16,7 +16,8 @@ export type AvatarId =
   | 'piece-bishop'
   | 'piece-pawn'
   | 'piece-gold-king'
-  | 'piece-cyber-queen';
+  | 'piece-cyber-queen'
+  | 'boss-queen';
 
 export type WorkspaceTab =
   | 'home'
