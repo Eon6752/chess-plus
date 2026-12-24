@@ -76,8 +76,12 @@ interface RightPanelProps {
   onOpenCurrentInEditor: () => void;
   currentFen: string;
 
-  // Analysis props (100% cached after Worker load)
+  // Analysis props (Interactive Theory + Post-Game Review)
   isAnalyzing: boolean;
+  analysisMode: 'live' | 'review';
+  onChangeAnalysisMode: (mode: 'live' | 'review') => void;
+  isLiveEvaluating: boolean;
+  onPlaySuggestedMove: (from: string, to: string) => void;
   analysisProgress: { completed: number; total: number };
   liveEval: LiveEvalResult;
   gameReview: GameReviewSummary | null;
@@ -160,6 +164,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onOpenCurrentInEditor,
   currentFen,
   isAnalyzing,
+  analysisMode,
+  onChangeAnalysisMode,
+  isLiveEvaluating,
+  onPlaySuggestedMove,
   analysisProgress,
   liveEval,
   gameReview,
@@ -559,7 +567,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         </div>
       )}
 
-      {/* ================= POST-GAME REVIEW PANEL (One-time Worker Load -> 0ms Instant!) ================= */}
+      {/* ================= INTERACTIVE THEORY & POST-GAME REVIEW PANEL ================= */}
       {activeTab === 'analysis' && (
         <div className="flex flex-col h-full p-4 gap-3 overflow-hidden">
           {/* Header & Toggles */}
@@ -602,8 +610,34 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             )}
           </div>
 
-          {/* STATE 1: BACKGROUND WORKER LOADING SCREEN */}
-          {isAnalyzing ? (
+          {/* 2-Mode Switcher: Theory (Free Interactive Moves) vs Post-Game Review */}
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeAnalysisMode('live')}
+              className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                analysisMode === 'live'
+                  ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              {t.analysisPanel.liveTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeAnalysisMode('review')}
+              className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                analysisMode === 'review'
+                  ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              {t.analysisPanel.reviewTab}
+            </button>
+          </div>
+
+          {/* STATE 1: BACKGROUND WORKER LOADING SCREEN (Post-Game Review only) */}
+          {analysisMode === 'review' && isAnalyzing ? (
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/50">
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin" />
@@ -649,29 +683,37 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     >
                       {formatEvalScore(liveEval.evalWhiteCp, liveEval.mateIn)}
                     </span>
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                       {t.analysisPanel.evalLabel}
+                      {isLiveEvaluating && (
+                        <Loader2 className="w-3 h-3 animate-spin text-emerald-500" />
+                      )}
                     </span>
                   </div>
 
-                  {liveEval.bestMoveSan && (
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <span className="text-zinc-400">
-                        {t.analysisPanel.bestMoveLabel}:
-                      </span>
-                      <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  {liveEval.bestMoveSan && liveEval.bestMoveFrom && liveEval.bestMoveTo && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPlaySuggestedMove(liveEval.bestMoveFrom!, liveEval.bestMoveTo!)
+                      }
+                      className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-md bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 transition"
+                    >
+                      <span className="font-mono font-semibold">
                         ★ {liveEval.bestMoveSan}
                       </span>
-                    </div>
+                    </button>
                   )}
                 </div>
 
                 {liveEval.topLines.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-200/70 dark:border-zinc-800">
                     {liveEval.topLines.map((line, i) => (
-                      <span
+                      <button
                         key={i}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800"
+                        type="button"
+                        onClick={() => onPlaySuggestedMove(line.from, line.to)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 hover:border-emerald-500/60 hover:bg-emerald-500/5 transition"
                       >
                         <span className="text-zinc-500">
                           {formatEvalScore(line.evalWhiteCp, null)}
@@ -679,13 +721,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                         <span className="font-semibold text-zinc-800 dark:text-zinc-200">
                           {line.san}
                         </span>
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
 
-                {/* Active Move Classification Card (with special explanation for !! Brilliant and !? Tricky) */}
-                {activeReviewedMove && (
+                {/* Active Move Classification Card (in Review mode) */}
+                {analysisMode === 'review' && activeReviewedMove && (
                   <div
                     className={`px-2.5 py-2 rounded-lg text-xs space-y-0.5 ${
                       CLASSIFICATION_META[activeReviewedMove.classification].pillClass
@@ -724,8 +766,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 )}
               </div>
 
-              {/* Accuracy % & Classification Summary (includes Brilliant !! and Tricky !?) */}
-              {gameReview && gameReview.moves.length > 0 && (
+              {/* Accuracy % & Classification Summary (only in Review mode) */}
+              {analysisMode === 'review' && gameReview && gameReview.moves.length > 0 && (
                 <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/60 p-2.5 space-y-2 shrink-0">
                   <div className="grid grid-cols-3 items-center text-center">
                     <div className="px-2 py-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-mono font-bold text-sm">
@@ -770,20 +812,26 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 </div>
               )}
 
-              {/* Annotated Move List (0ms click/arrow stepping!) */}
+              {/* Move List (Interactive Theory & Annotated Review) */}
               <div className="flex-1 min-h-[110px] max-h-[210px] lg:max-h-none flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/50 overflow-hidden">
                 <div ref={analysisMovesScrollRef} className="flex-1 overflow-y-auto p-2">
-                  {!gameReview || gameReview.moves.length === 0 ? (
+                  {movePairs.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs text-zinc-400 dark:text-zinc-500 text-center px-4 py-4 leading-relaxed">
-                      {t.analysisPanel.noMovesToReview}
+                      {analysisMode === 'live'
+                        ? t.analysisPanel.liveHint
+                        : t.analysisPanel.noMovesToReview}
                     </div>
                   ) : (
                     <div className="space-y-0.5 font-mono text-xs">
                       {movePairs.map((pair) => {
-                        const wRec = gameReview.moves[pair.white.ply - 1];
-                        const bRec = pair.black
-                          ? gameReview.moves[pair.black.ply - 1]
-                          : undefined;
+                        const wRec =
+                          analysisMode === 'review' && gameReview
+                            ? gameReview.moves[pair.white.ply - 1]
+                            : undefined;
+                        const bRec =
+                          analysisMode === 'review' && gameReview && pair.black
+                            ? gameReview.moves[pair.black.ply - 1]
+                            : undefined;
                         return (
                           <div
                             key={pair.moveNumber}
@@ -1244,10 +1292,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               );
             })}
           </div>
-
-          <div className="mt-auto rounded-xl bg-zinc-100/80 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800 p-3 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-            {t.botsView.architectureNote}
-          </div>
         </div>
       )}
 
@@ -1343,15 +1387,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 </div>
               );
             })}
-          </div>
-
-          <div className="mt-auto rounded-xl bg-indigo-500/5 border border-indigo-500/20 p-3">
-            <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mb-1">
-              {t.modesView.extensibleTitle}
-            </div>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              {t.modesView.extensibleDesc}
-            </p>
           </div>
         </div>
       )}

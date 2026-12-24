@@ -258,6 +258,8 @@ export const App: React.FC = () => {
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
+  const [analysisMode, setAnalysisMode] = useState<'live' | 'review'>('live');
+  const [isLiveEvaluating, setIsLiveEvaluating] = useState<boolean>(false);
 
   // ================= AUTH & ONLINE MULTIPLAYER STATE =================
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -919,10 +921,11 @@ export const App: React.FC = () => {
       const mustMatchPlayerColor =
         isOnlineMatch || selectedBot.styleTag !== 'human';
       const allowMakingMove =
-        activeTab === 'play' &&
-        !finished &&
-        isAtLatestPly &&
-        (!mustMatchPlayerColor || viewedState.turn === playerColor);
+        (activeTab === 'play' &&
+          !finished &&
+          isAtLatestPly &&
+          (!mustMatchPlayerColor || viewedState.turn === playerColor)) ||
+        (activeTab === 'analysis' && !isOnlineMatch && kingWinnerViewed === null);
 
       if (allowMakingMove) {
         const fogMoves = generateFogLegalMoves(viewedFen);
@@ -1024,10 +1027,11 @@ export const App: React.FC = () => {
     > = {};
     const mustMatchPlayerColor = isOnlineMatch || selectedBot.styleTag !== 'human';
     const allowMakingMove =
-      activeTab === 'play' &&
-      !finished &&
-      isAtLatestPly &&
-      (!mustMatchPlayerColor || viewedGame.turn() === playerColor);
+      (activeTab === 'play' &&
+        !finished &&
+        isAtLatestPly &&
+        (!mustMatchPlayerColor || viewedGame.turn() === playerColor)) ||
+      (activeTab === 'analysis' && !isOnlineMatch && !viewedGame.isGameOver());
 
     if (allowMakingMove) {
       const moves = viewedGame.moves({ verbose: true });
@@ -1174,13 +1178,14 @@ export const App: React.FC = () => {
     fogViewerColor,
   ]);
 
-  // Post-Game Stockfish Review Trigger
+  // Analysis Tab: Live Stockfish Theory Evaluation OR Full Post-Game Review
   useEffect(() => {
     if (activeTab !== 'analysis') return;
     const sfReview = sfReviewRef.current;
     const fallbackWorker = workerRef.current;
 
-    if (serializedMoves.length > 0) {
+    if (analysisMode === 'review' && serializedMoves.length > 0) {
+      setIsLiveEvaluating(false);
       if (cachedGameReview && cachedGameReview.signature === gameSignature) {
         setIsAnalyzing(false);
         return;
@@ -1227,40 +1232,56 @@ export const App: React.FC = () => {
             }
           });
       }
-    } else {
-      if (singleFenCache[startFen]) {
-        setIsAnalyzing(false);
-        return;
-      }
-      const reqId = ++workerReqIdRef.current;
-      setIsAnalyzing(true);
-      setAnalysisProgress({ completed: 0, total: 1 });
-
-      if (sfReview) {
-        sfReview
-          .evaluatePosition(startFen, 11, 3)
-          .then((res) => {
-            if (workerReqIdRef.current === reqId) {
-              setSingleFenCache((prev) => ({
-                ...prev,
-                [startFen]: {
-                  evalWhiteCp: res.evalWhiteCp,
-                  mateIn: res.mateIn,
-                  bestMoveSan: res.bestMoveSan,
-                  bestMoveFrom: res.bestMoveFrom,
-                  bestMoveTo: res.bestMoveTo,
-                  topLines: res.topLines,
-                },
-              }));
-              setIsAnalyzing(false);
-            }
-          })
-          .catch(() => {
-            setIsAnalyzing(false);
-          });
-      }
+      return;
     }
-  }, [activeTab, gameSignature, startFen, serializedMoves, cachedGameReview, singleFenCache]);
+
+    // LIVE THEORY MODE: Evaluate current viewedFen asynchronously without blocking the board
+    setIsAnalyzing(false);
+    if (singleFenCache[viewedFen]) {
+      setIsLiveEvaluating(false);
+      return;
+    }
+
+    const reqId = ++workerReqIdRef.current;
+    setIsLiveEvaluating(true);
+
+    if (sfReview) {
+      sfReview
+        .evaluatePosition(viewedFen, 12, 3)
+        .then((res) => {
+          if (workerReqIdRef.current === reqId) {
+            setSingleFenCache((prev) => ({
+              ...prev,
+              [viewedFen]: {
+                evalWhiteCp: res.evalWhiteCp,
+                mateIn: res.mateIn,
+                bestMoveSan: res.bestMoveSan,
+                bestMoveFrom: res.bestMoveFrom,
+                bestMoveTo: res.bestMoveTo,
+                topLines: res.topLines,
+              },
+            }));
+            setIsLiveEvaluating(false);
+          }
+        })
+        .catch(() => {
+          if (workerReqIdRef.current === reqId) {
+            setIsLiveEvaluating(false);
+          }
+        });
+    } else {
+      setIsLiveEvaluating(false);
+    }
+  }, [
+    activeTab,
+    analysisMode,
+    gameSignature,
+    startFen,
+    viewedFen,
+    serializedMoves,
+    cachedGameReview,
+    singleFenCache,
+  ]);
 
   const activeGameReview =
     cachedGameReview && cachedGameReview.signature === gameSignature
@@ -1269,14 +1290,28 @@ export const App: React.FC = () => {
 
   const instantCachedEval: LiveEvalResult = useMemo(() => {
     if (activeTab !== 'analysis') return EMPTY_EVAL;
+    if (
+      analysisMode === 'review' &&
+      activeGameReview &&
+      activeGameReview.plyEvals[activePly]
+    ) {
+      return activeGameReview.plyEvals[activePly];
+    }
+    if (singleFenCache[viewedFen]) {
+      return singleFenCache[viewedFen];
+    }
     if (activeGameReview && activeGameReview.plyEvals[activePly]) {
       return activeGameReview.plyEvals[activePly];
     }
-    if (serializedMoves.length === 0 && singleFenCache[viewedFen]) {
-      return singleFenCache[viewedFen];
-    }
     return EMPTY_EVAL;
-  }, [activeTab, activeGameReview, activePly, serializedMoves.length, singleFenCache, viewedFen]);
+  }, [
+    activeTab,
+    analysisMode,
+    activeGameReview,
+    activePly,
+    singleFenCache,
+    viewedFen,
+  ]);
 
   const moveBadge = useMemo(() => {
     if (activeTab !== 'analysis' || isAnalyzing || !activeGameReview || activePly < 1) {
@@ -1509,14 +1544,71 @@ export const App: React.FC = () => {
     ]
   );
 
+  const commitAnalysisMove = useCallback(
+    (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (isOnlineMatch) return false;
+      try {
+        const g = new Chess(viewedFen);
+        const move = g.move({ from, to, promotion: promotion || 'q' });
+        if (!move) return false;
+
+        const nextFen = g.fen();
+        const nextSerialized: SerializedMove = {
+          from: move.from,
+          to: move.to,
+          promotion: move.promotion,
+          san: move.san,
+        };
+
+        const baseMoves = serializedMoves.slice(0, activePly);
+        const baseFens = fensByPly.slice(0, activePly + 1);
+        const updatedMoves = [...baseMoves, nextSerialized];
+        const updatedFens = [...baseFens, nextFen];
+
+        setSerializedMoves(updatedMoves);
+        setFensByPly(updatedFens);
+        setActivePly(updatedMoves.length);
+        setResignedSide(null);
+        setAnalysisMode('live');
+        setUserArrows([]);
+        setHighlights([]);
+
+        playSoundForEvent({
+          isOver: g.isGameOver(),
+          isCheck: g.inCheck(),
+          isCastle: move.flags.includes('k') || move.flags.includes('q'),
+          isCapture: Boolean(move.captured) || move.flags.includes('e'),
+        });
+
+        return true;
+      } catch {
+        soundEngine.play('illegal');
+        return false;
+      }
+    },
+    [isOnlineMatch, viewedFen, serializedMoves, fensByPly, activePly, playSoundForEvent]
+  );
+
   const handlePlayMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (activeTab === 'analysis') {
+        return commitAnalysisMove(from, to, promotion);
+      }
       if (!isAtLatestPly || isGameFinished) return false;
       const currentTurn = parsePseudoFen(latestFen).turn;
       if (isOnlineMatch && currentTurn !== playerColor) return false;
       return commitExecutedMove(from, to, promotion);
     },
-    [isAtLatestPly, isGameFinished, latestFen, isOnlineMatch, playerColor, commitExecutedMove]
+    [
+      activeTab,
+      commitAnalysisMove,
+      isAtLatestPly,
+      isGameFinished,
+      latestFen,
+      isOnlineMatch,
+      playerColor,
+      commitExecutedMove,
+    ]
   );
 
   // Award Chessiks when the player defeats a bot in a fair (non-editor) match
@@ -1806,6 +1898,7 @@ export const App: React.FC = () => {
   const handleLaunchPostGameReview = () => {
     setPostGameModalDismissed(true);
     setShowEvalBar(true);
+    setAnalysisMode('review');
     setActiveTab('analysis');
   };
 
@@ -2704,6 +2797,10 @@ export const App: React.FC = () => {
             onOpenCurrentInEditor={handleOpenCurrentInEditor}
             currentFen={viewedFen}
             isAnalyzing={isAnalyzing}
+            analysisMode={analysisMode}
+            onChangeAnalysisMode={setAnalysisMode}
+            isLiveEvaluating={isLiveEvaluating}
+            onPlaySuggestedMove={(from, to) => commitAnalysisMove(from, to)}
             analysisProgress={analysisProgress}
             liveEval={instantCachedEval}
             gameReview={activeGameReview}
