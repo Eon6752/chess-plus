@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
-  Coins,
   Globe,
   HelpCircle,
   SlidersHorizontal,
@@ -134,10 +133,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
 
-              {/* Secondary CTA: Play vs Bots */}
+              {/* Secondary CTA: Play vs Bots (opens Match Constructor) */}
               <button
                 type="button"
-                onClick={() => onQuickPlayWithBot(selectedBotId)}
+                onClick={() => onNavigate('bots')}
                 className="studio-card w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition"
               >
                 <span className="flex items-center gap-3 text-left">
@@ -258,32 +257,33 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {BOT_PROFILES.slice(0, 6).map((bot) => (
-                <button
-                  key={bot.id}
-                  type="button"
-                  onClick={() => onQuickPlayWithBot(bot.id)}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white/85 dark:bg-black/30 border border-indigo-500/10 dark:border-white/[0.07] hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-[#5B4FE0] dark:text-[#DE8B5C]">
-                        {bot.elo}
-                      </span>
-                      <span className="text-xs sm:text-sm font-semibold truncate">
-                        {bot.name[language]}
-                      </span>
-                    </div>
-                  </div>
-                  {bot.chessiksReward && (
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084] shrink-0">
-                      <Coins className="w-2.5 h-2.5" />
-                      +{bot.chessiksReward}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {BOT_PROFILES.slice(0, 6).map((bot) => {
+                const shortLabel = bot.name[language].split('•')[0].trim();
+                const isSelected = bot.id === selectedBotId;
+                return (
+                  <button
+                    key={bot.id}
+                    type="button"
+                    onClick={() => onQuickPlayWithBot(bot.id)}
+                    title={`${bot.name[language]} (${bot.elo})`}
+                    className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1.5 transition ${
+                      isSelected
+                        ? 'border-[#5B4FE0] dark:border-[#CBB7FF] bg-[#EFEDFC] dark:bg-[#CBB7FF]/12'
+                        : 'border-indigo-500/10 dark:border-white/[0.08] bg-white/85 dark:bg-black/30 hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40'
+                    }`}
+                  >
+                    <span
+                      className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
+                    >
+                      {bot.avatarText}
                     </span>
-                  )}
-                </button>
-              ))}
+                    <span className="text-[10px] font-semibold truncate max-w-full">
+                      {shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

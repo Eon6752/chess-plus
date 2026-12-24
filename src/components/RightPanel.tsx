@@ -33,6 +33,7 @@ import { BOT_PROFILES, GAME_MODES } from '../constants/catalog';
 import { TranslationDict } from '../i18n/translations';
 import {
   BotProfile,
+  ColorPreference,
   EditorTool,
   GameModeDefinition,
   GameModeId,
@@ -105,10 +106,15 @@ interface RightPanelProps {
   onPlayOnlineFromEditorPosition: () => void;
   onAnalyzeFromEditorPosition: () => void;
 
-  // Modes tab props
+  // Modes & Match Constructor props
   selectedModeId: GameModeId;
   onSelectMode: (modeId: GameModeId) => void;
   onShowModeRules: (modeId: GameModeId) => void;
+  onStartConstructedMatch: (
+    botId: string,
+    modeId: GameModeId,
+    colorPref: ColorPreference
+  ) => void;
 }
 
 const PIECE_ORDER: PieceRole[] = ['k', 'q', 'r', 'b', 'n', 'p'];
@@ -191,10 +197,22 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   selectedModeId,
   onSelectMode,
   onShowModeRules,
+  onStartConstructedMatch,
 }) => {
   const [copiedFen, setCopiedFen] = useState(false);
   const [fenDraft, setFenDraft] = useState(editorFen);
   const [fenInputError, setFenInputError] = useState(false);
+  const [draftBotId, setDraftBotId] = useState<string>(selectedBot.id);
+  const [draftModeId, setDraftModeId] = useState<GameModeId>(selectedModeId);
+  const [draftColorPref, setDraftColorPref] = useState<ColorPreference>(playerColor);
+
+  useEffect(() => {
+    setDraftBotId(selectedBot.id);
+  }, [selectedBot.id]);
+
+  useEffect(() => {
+    setDraftModeId(selectedModeId);
+  }, [selectedModeId]);
 
   const playMovesScrollRef = useRef<HTMLDivElement | null>(null);
   const analysisMovesScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1206,94 +1224,181 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         </div>
       )}
 
-      {/* ================= BOTS CATALOG PANEL ================= */}
-      {activeTab === 'bots' && (
-        <div className="flex flex-col h-full p-4 gap-3.5 overflow-y-auto">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight">
-              {t.botsView.title}
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-              {t.botsView.subtitle}
-            </p>
-          </div>
+      {/* ================= MATCH CONSTRUCTOR (Chess.com-style Bot Grid + Mode + Color -> Play) ================= */}
+      {activeTab === 'bots' && (() => {
+        const focusedBot =
+          BOT_PROFILES.find((b) => b.id === draftBotId) || BOT_PROFILES[0];
+        const focusedMode =
+          GAME_MODES.find((m) => m.id === draftModeId) || GAME_MODES[0];
 
-          <div className="space-y-2.5">
-            {BOT_PROFILES.map((bot) => {
-              const isSelected = selectedBot.id === bot.id;
-              return (
+        return (
+          <div className="flex flex-col h-full p-4 gap-3.5 overflow-y-auto">
+            <div>
+              <h2 className="text-base font-bold tracking-tight">
+                {language === 'ru' ? 'Конструктор партии' : 'Game Setup'}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {language === 'ru'
+                  ? 'Выберите бота, режим и цвет, затем нажмите «Играть»'
+                  : 'Choose a bot, mode, and side, then press Play'}
+              </p>
+            </div>
+
+            {/* Selected Bot Details Card (revealed on square tile click!) */}
+            <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 space-y-2 shrink-0">
+              <div className="flex items-center gap-3">
                 <div
-                  key={bot.id}
-                  className={`rounded-xl border p-3.5 transition ${
-                    isSelected
-                      ? 'border-zinc-900 dark:border-zinc-200 bg-zinc-50 dark:bg-zinc-800/60'
-                      : bot.available
-                      ? 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
-                      : 'border-dashed border-zinc-200 dark:border-zinc-800 opacity-80'
-                  }`}
+                  className={`w-11 h-11 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-sm shrink-0 ${focusedBot.accentClass}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs shrink-0 ${bot.accentClass}`}
+                  {focusedBot.avatarText}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm font-bold truncate">
+                      {focusedBot.name[language]}
+                    </span>
+                    <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/80 dark:bg-black/40 text-zinc-800 dark:text-zinc-200">
+                      {focusedBot.elo}
+                    </span>
+                    {focusedBot.chessiksReward && (
+                      <span
+                        title={t.chessiks.name}
+                        className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084]"
                       >
-                        {bot.avatarText}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-sm font-semibold">
-                            {bot.name[language]}
-                          </span>
-                          <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                            {bot.elo}
-                          </span>
-                          {bot.chessiksReward && (
-                            <span
-                              title={t.chessiks.name}
-                              className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/20 dark:text-[#F4B084]"
-                            >
-                              <Coins className="w-2.5 h-2.5" />
-                              +{bot.chessiksReward}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                          {bot.subtitle[language]}
-                        </p>
-                      </div>
-                    </div>
-
-                    {bot.available ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectBot(bot.id);
-                          onSelectTab('play');
-                        }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition ${
-                          isSelected
-                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                            : 'bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
-                        }`}
-                      >
-                        {t.botsView.selectBot}
-                      </button>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 shrink-0">
-                        {t.botsView.comingSoon}
+                        <Coins className="w-2.5 h-2.5" />+{focusedBot.chessiksReward}
                       </span>
                     )}
                   </div>
-
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-2 leading-relaxed">
-                    {bot.description[language]}
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate mt-0.5">
+                    {focusedBot.subtitle[language]}
                   </p>
                 </div>
-              );
-            })}
+              </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                {focusedBot.description[language]}
+              </p>
+            </div>
+
+            {/* Square Bot Tiles Grid */}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                {t.playPanel.opponent}
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {BOT_PROFILES.map((bot) => {
+                  const active = draftBotId === bot.id;
+                  const shortLabel = bot.name[language].split('•')[0].trim();
+                  return (
+                    <button
+                      key={bot.id}
+                      type="button"
+                      onClick={() => {
+                        setDraftBotId(bot.id);
+                        onSelectBot(bot.id);
+                      }}
+                      className={`aspect-square rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 transition ${
+                        active
+                          ? 'border-[#5B4FE0] dark:border-[#CBB7FF] bg-[#EFEDFC] dark:bg-[#CBB7FF]/12 ring-2 ring-[#5B4FE0]/25 dark:ring-[#CBB7FF]/25'
+                          : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/45 dark:hover:border-white/[0.2]'
+                      }`}
+                    >
+                      <span
+                        className={`w-9 h-9 rounded-xl ring-1 flex items-center justify-center font-mono font-bold text-xs ${bot.accentClass}`}
+                      >
+                        {bot.avatarText}
+                      </span>
+                      <span className="text-[10px] font-semibold truncate max-w-full text-zinc-700 dark:text-zinc-300">
+                        {shortLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Game Mode Picker with ? Rules Hint */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                  {t.modesView.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onShowModeRules(draftModeId)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5B4FE0] dark:text-[#CBB7FF] hover:underline"
+                >
+                  <HelpCircle className="w-3 h-3" />
+                  <span>{focusedMode.name[language]}</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {GAME_MODES.map((m) => {
+                  const active = draftModeId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setDraftModeId(m.id)}
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-medium transition ${
+                        active
+                          ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A] shadow-xs'
+                          : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-white/[0.12]'
+                      }`}
+                    >
+                      {m.name[language]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Side / Color Picker */}
+            {focusedBot.styleTag !== 'human' && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                  {t.online.colorPrefLabel}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05]">
+                  {(
+                    [
+                      ['w', t.controls.white],
+                      ['random', t.online.colorRandom],
+                      ['b', t.controls.black],
+                    ] as [ColorPreference, string][]
+                  ).map(([pref, label]) => (
+                    <button
+                      key={pref}
+                      type="button"
+                      onClick={() => setDraftColorPref(pref)}
+                      className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                        draftColorPref === pref
+                          ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Start Match CTA */}
+            <div className="mt-auto pt-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onStartConstructedMatch(draftBotId, draftModeId, draftColorPref)
+                }
+                className="btn-editorial-primary w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold shadow-md transition"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>{t.nav.play}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================= MODES CATALOG PANEL ================= */}
       {activeTab === 'modes' && (

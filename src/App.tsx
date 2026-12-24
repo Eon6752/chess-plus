@@ -2126,8 +2126,24 @@ export const App: React.FC = () => {
   };
 
   const handleQuickPlayWithBot = (botId: string) => {
+    setActiveOnlineGame(null);
     setSelectedBotId(botId);
-    startFreshLocalGame(STANDARD_START_FEN, playerColor, false);
+    setActiveTab('bots');
+  };
+
+  const handleStartConstructedMatch = (
+    botId: string,
+    modeId: GameModeId,
+    colorPref: ColorPreference
+  ) => {
+    const resolvedColor: PieceColor =
+      colorPref === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPref;
+    setActiveOnlineGame(null);
+    setSelectedBotId(botId);
+    setSelectedModeId(modeId);
+    const initialFen =
+      modeId === 'chess960' ? generateChess960Fen() : STANDARD_START_FEN;
+    startFreshLocalGame(initialFen, resolvedColor, false, modeId);
     setActiveTab('play');
   };
 
@@ -2824,6 +2840,7 @@ export const App: React.FC = () => {
             selectedModeId={effectiveModeId}
             onSelectMode={handleSelectModeAndStart}
             onShowModeRules={setRulesModalModeId}
+            onStartConstructedMatch={handleStartConstructedMatch}
           />
         </div>
       )}
