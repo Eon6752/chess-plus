@@ -81,12 +81,12 @@ export const BOT_PROFILES: BotProfile[] = [
       en: 'Sydney Sweeney',
     },
     subtitle: {
-      ru: 'Вместо 2 ладей — 2 ферзя • Награда: аватар',
-      en: '2 extra Queens instead of Rooks • Reward: Avatar',
+      ru: '3 ферзя на 10 ходов → затем ладьи • Награда: аватар',
+      en: '3 Queens for 10 moves → then Rooks • Reward: Avatar',
     },
     description: {
-      ru: 'Особый босс-испытание (1669 ELO): выходит на доску с тремя ферзями вместо двух ладей. Победите её, чтобы навсегда открыть эту аватарку в разделе «Оформление»!',
-      en: 'Special boss challenge (1669 ELO): starts with 3 Queens instead of Rooks. Defeat her to permanently unlock her exclusive profile avatar!',
+      ru: 'Особый босс-испытание (1669 ELO): выходит с 2 дополнительными ферзями вместо ладей, но после 10-го хода боковые ферзи возвращаются в форму ладей! Победите её, чтобы открыть аватарку.',
+      en: 'Special boss challenge (1669 ELO): starts with 2 extra Queens instead of Rooks, which revert back into Rooks after move 10! Defeat her to unlock her exclusive avatar.',
     },
   },
   {

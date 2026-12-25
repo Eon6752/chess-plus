@@ -100,6 +100,93 @@ const STOCKFISH_BOT_CONFIG: Record<
   'stockfish-club': { skillLevel: 6, contempt: 10, depth: 6 },
 };
 
+function extractBossSideQueenStartSquares(
+  baseFen: string,
+  botId: string,
+  humanColor: PieceColor
+): string[] {
+  if (botId !== 'queen-boss') return [];
+  const botColor: PieceColor = humanColor === 'w' ? 'b' : 'w';
+  const pieces = parsePseudoFen(baseFen).pieces;
+  const squares: string[] = [];
+  for (const [sq, p] of Object.entries(pieces)) {
+    if (p.color === botColor && p.type === 'r') {
+      squares.push(sq);
+    }
+  }
+  return squares;
+}
+
+function serializePiecesToFenPlacement(pieces: Record<string, BoardPiece>): string {
+  const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const rankStrings: string[] = [];
+  for (let rank = 8; rank >= 1; rank--) {
+    let empty = 0;
+    let row = '';
+    for (const file of files) {
+      const p = pieces[`${file}${rank}`];
+      if (!p) {
+        empty++;
+      } else {
+        if (empty > 0) {
+          row += String(empty);
+          empty = 0;
+        }
+        row += p.color === 'w' ? p.type.toUpperCase() : p.type.toLowerCase();
+      }
+    }
+    if (empty > 0) row += String(empty);
+    rankStrings.push(row);
+  }
+  return rankStrings.join('/');
+}
+
+function revertBossSideQueensAtPly20(
+  fen: string,
+  moves: SerializedMove[],
+  startSquares: string[],
+  botColor: PieceColor
+): { fen: string; revertedCount: number } {
+  if (moves.length !== 20 || startSquares.length === 0) {
+    return { fen, revertedCount: 0 };
+  }
+
+  const tracked: (string | null)[] = [...startSquares];
+  for (const m of moves) {
+    for (let i = 0; i < tracked.length; i++) {
+      if (tracked[i] === m.to) {
+        tracked[i] = null;
+      }
+    }
+    for (let i = 0; i < tracked.length; i++) {
+      if (tracked[i] === m.from) {
+        tracked[i] = m.to;
+      }
+    }
+  }
+
+  const parsed = parsePseudoFen(fen);
+  const nextPieces = { ...parsed.pieces };
+  let revertedCount = 0;
+
+  for (const sq of tracked) {
+    if (!sq) continue;
+    const piece = nextPieces[sq];
+    if (piece && piece.color === botColor && piece.type === 'q') {
+      nextPieces[sq] = { color: botColor, type: 'r' };
+      revertedCount++;
+    }
+  }
+
+  if (revertedCount === 0) {
+    return { fen, revertedCount: 0 };
+  }
+
+  const parts = fen.split(' ');
+  parts[0] = serializePiecesToFenPlacement(nextPieces);
+  return { fen: parts.join(' '), revertedCount };
+}
+
 function applyBotHandicapToFen(
   baseFen: string,
   botId: string,
@@ -282,6 +369,7 @@ export const App: React.FC = () => {
     unlockedAvatarName?: string;
   } | null>(null);
   const awardedMatchKeyRef = useRef<string | null>(null);
+  const bossSideQueenStartSquaresRef = useRef<string[]>([]);
 
   const [showEvalBar, setShowEvalBar] = useState<boolean>(true);
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
@@ -1418,9 +1506,20 @@ export const App: React.FC = () => {
         };
 
         const updatedMoves = [...serializedMoves, nextSerialized];
-        const updatedFens = [...fensByPly, res.nextFen];
+        const botColor: PieceColor = playerColor === 'w' ? 'b' : 'w';
+        const fogReverted =
+          !activeOnlineGame && selectedBot.id === 'queen-boss'
+            ? revertBossSideQueensAtPly20(
+                res.nextFen,
+                updatedMoves,
+                bossSideQueenStartSquaresRef.current,
+                botColor
+              )
+            : { fen: res.nextFen, revertedCount: 0 };
+        const finalNextFen = fogReverted.fen;
+        const updatedFens = [...fensByPly, finalNextFen];
         const nextRemaining =
-          res.kingCapturedBy === null ? generateFogLegalMoves(res.nextFen) : [];
+          res.kingCapturedBy === null ? generateFogLegalMoves(finalNextFen) : [];
         const over = res.kingCapturedBy !== null || nextRemaining.length === 0;
 
         setSerializedMoves(updatedMoves);
@@ -1493,7 +1592,7 @@ export const App: React.FC = () => {
         const move = g.move({ from, to, promotion: promotion || 'q' });
         if (!move) return false;
 
-        const nextFen = g.fen();
+        const rawNextFen = g.fen();
         const nextSerialized: SerializedMove = {
           from: move.from,
           to: move.to,
@@ -1503,6 +1602,17 @@ export const App: React.FC = () => {
           flags: move.flags,
         };
         const updatedMoves = [...serializedMoves, nextSerialized];
+        const botColor: PieceColor = playerColor === 'w' ? 'b' : 'w';
+        const stdReverted =
+          !activeOnlineGame && selectedBot.id === 'queen-boss'
+            ? revertBossSideQueensAtPly20(
+                rawNextFen,
+                updatedMoves,
+                bossSideQueenStartSquaresRef.current,
+                botColor
+              )
+            : { fen: rawNextFen, revertedCount: 0 };
+        const nextFen = stdReverted.fen;
         const updatedFens = [...fensByPly, nextFen];
 
         const nextPieces = parsePseudoFen(nextFen).pieces;
@@ -1602,6 +1712,8 @@ export const App: React.FC = () => {
       serializedMoves,
       fensByPly,
       activeOnlineGame,
+      selectedBot.id,
+      playerColor,
       playSoundForEvent,
     ]
   );
@@ -2217,6 +2329,11 @@ export const App: React.FC = () => {
     setSelectedModeId(modeId);
     const baseFen =
       modeId === 'chess960' ? generateChess960Fen() : STANDARD_START_FEN;
+    bossSideQueenStartSquaresRef.current = extractBossSideQueenStartSquares(
+      baseFen,
+      botId,
+      resolvedColor
+    );
     const initialFen = applyBotHandicapToFen(baseFen, botId, resolvedColor);
     startFreshLocalGame(initialFen, resolvedColor, false, modeId);
     setActiveTab('play');
@@ -2551,6 +2668,24 @@ export const App: React.FC = () => {
                     </span>
                   )}
 
+                  {!isEditorMode && !isOnlineMatch && selectedBot.id === 'queen-boss' && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        serializedMoves.length < 20
+                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-300 border-rose-500/25'
+                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                      }`}
+                    >
+                      {serializedMoves.length < 20
+                        ? language === 'ru'
+                          ? `3Q → R через ${Math.ceil((20 - serializedMoves.length) / 2)} ход.`
+                          : `3Q → R in ${Math.ceil((20 - serializedMoves.length) / 2)} moves`
+                        : language === 'ru'
+                        ? 'Боковые ферзи → Ладьи'
+                        : 'Side Queens → Rooks'}
+                    </span>
+                  )}
+
                   {!isEditorMode && isCustomStartPosition && (
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                       {t.status.sandboxPosition}
@@ -2833,6 +2968,11 @@ export const App: React.FC = () => {
                 effectiveModeId === 'chess960'
                   ? generateChess960Fen()
                   : STANDARD_START_FEN;
+              bossSideQueenStartSquaresRef.current = extractBossSideQueenStartSquares(
+                baseFen,
+                selectedBot.id,
+                playerColor
+              );
               const nextFen = applyBotHandicapToFen(
                 baseFen,
                 selectedBot.id,
@@ -2910,6 +3050,11 @@ export const App: React.FC = () => {
                 effectiveModeId === 'chess960'
                   ? generateChess960Fen()
                   : STANDARD_START_FEN;
+              bossSideQueenStartSquaresRef.current = extractBossSideQueenStartSquares(
+                baseFen,
+                selectedBot.id,
+                playerColor
+              );
               const nextFen = applyBotHandicapToFen(
                 baseFen,
                 selectedBot.id,
