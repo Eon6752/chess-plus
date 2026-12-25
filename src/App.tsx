@@ -79,14 +79,20 @@ import {
 import {
   checkKingOfTheHillWinner,
   checkMissingKingWinner,
+  computeCrazyhousePockets,
   computeFogVisibleSquares,
   countChecksDelivered,
+  DroppableRole,
+  executeCrazyhouseDrop,
   executeFogMove,
   generateChess960Fen,
   generateFogLegalMoves,
+  getLegalCrazyhouseDropSquares,
   parsePseudoFen,
+  pickCrazyhouseBotMove,
   pickFogBotMove,
   pickVariantBotMove,
+  POCKET_PIECE_ORDER,
 } from './utils/variantEngine';
 import type { WorkerRequest, WorkerResponse } from './workers/analysis.worker';
 
@@ -297,16 +303,31 @@ function replayMovesForMode(
     return { fens, validMoves };
   }
 
-  const g = new Chess(initialFen);
+  let curFen = initialFen;
   for (const m of moves) {
+    if (mode === 'crazyhouse' && m.dropPiece) {
+      const res = executeCrazyhouseDrop(curFen, m.dropPiece, m.to);
+      if (!res) break;
+      curFen = res.nextFen;
+      fens.push(curFen);
+      validMoves.push({
+        from: 'pocket',
+        to: m.to,
+        dropPiece: m.dropPiece,
+        san: res.san,
+      });
+      continue;
+    }
     try {
+      const g = new Chess(curFen);
       const res = g.move({
         from: m.from,
         to: m.to,
         promotion: m.promotion || 'q',
       });
       if (!res) break;
-      fens.push(g.fen());
+      curFen = g.fen();
+      fens.push(curFen);
       validMoves.push({
         from: res.from,
         to: res.to,
@@ -378,6 +399,8 @@ export const App: React.FC = () => {
   const [constructorMode, setConstructorMode] = useState<'bot' | 'friend'>('bot');
   const [autoFlipLocal2P, setAutoFlipLocal2P] = useState<boolean>(true);
   const [local2PShowEval, setLocal2PShowEval] = useState<boolean>(false);
+  const [queuedPremove, setQueuedPremove] = useState<{ from: string; to: string } | null>(null);
+  const [selectedDropPiece, setSelectedDropPiece] = useState<DroppableRole | null>(null);
 
   // ================= AUTH & ONLINE MULTIPLAYER STATE =================
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1718,6 +1741,97 @@ export const App: React.FC = () => {
     ]
   );
 
+  // Crazyhouse (Шведские шахматы) Piece Drop Commit
+  const commitCrazyhouseDrop = useCallback(
+    (pieceType: DroppableRole, to: string): boolean => {
+      if (effectiveModeId !== 'crazyhouse') return false;
+      const res = executeCrazyhouseDrop(latestFen, pieceType, to);
+      if (!res) return false;
+
+      const nextSerialized: SerializedMove = {
+        from: 'pocket',
+        to,
+        dropPiece: pieceType,
+        san: res.san,
+      };
+      const updatedMoves = [...serializedMoves, nextSerialized];
+      const updatedFens = [...fensByPly, res.nextFen];
+
+      setSerializedMoves(updatedMoves);
+      setFensByPly(updatedFens);
+      setActivePly(updatedMoves.length);
+      setSelectedDropPiece(null);
+      if (res.isOver) setPostGameModalDismissed(false);
+
+      playSoundForEvent({
+        isOver: res.isOver,
+        isCheck: res.isCheck,
+        isCastle: false,
+        isCapture: false,
+      });
+
+      if (activeOnlineGame) {
+        appliedOnlinePlyRef.current = updatedMoves.length;
+        const nextTurn = parsePseudoFen(res.nextFen).turn;
+        let finishInfo:
+          | { resultText: string; winReason: string; winnerColor: 'w' | 'b' | 'draw' }
+          | undefined;
+
+        if (res.isOver) {
+          if (res.isMate) {
+            const winner: 'w' | 'b' = nextTurn === 'w' ? 'b' : 'w';
+            finishInfo = {
+              resultText: winner === 'w' ? '1-0' : '0-1',
+              winReason: 'checkmate',
+              winnerColor: winner,
+            };
+          } else {
+            finishInfo = {
+              resultText: '1/2-1/2',
+              winReason: 'draw',
+              winnerColor: 'draw',
+            };
+          }
+          setActiveOnlineGame((prev) =>
+            prev ? { ...prev, status: 'finished' } : null
+          );
+        }
+
+        gameChannelRef.current
+          ?.send({
+            type: 'broadcast',
+            event: 'game_sync',
+            payload: {
+              moves: updatedMoves,
+              status: finishInfo ? 'finished' : 'active',
+              winReason: finishInfo?.winReason || null,
+              winnerColor: finishInfo?.winnerColor || null,
+              resultText: finishInfo?.resultText || null,
+            },
+          })
+          .catch(() => {});
+
+        persistOnlineMove(
+          activeOnlineGame.id,
+          res.nextFen,
+          updatedMoves,
+          nextTurn,
+          finishInfo
+        ).catch(() => {});
+      }
+
+      return true;
+    },
+    [
+      effectiveModeId,
+      latestFen,
+      serializedMoves,
+      fensByPly,
+      activeOnlineGame,
+      playSoundForEvent,
+    ]
+  );
+
   const commitAnalysisMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (isOnlineMatch) return false;
@@ -1868,7 +1982,39 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [chessiksToast]);
 
-  // Bot automatic response across ALL Modes (Fog of War, KOTH, Three-Check, Chess960, Standard!)
+  // Auto-execute queued Premove the instant it becomes the player's turn!
+  const latestTurn = useMemo(() => parsePseudoFen(latestFen).turn, [latestFen]);
+
+  useEffect(() => {
+    if (!queuedPremove) return;
+    if (activeTab !== 'play' || isGameFinished || !isAtLatestPly) {
+      setQueuedPremove(null);
+      return;
+    }
+    if (latestTurn !== playerColor) return;
+
+    const { from, to } = queuedPremove;
+    setQueuedPremove(null);
+    const timer = window.setTimeout(() => {
+      commitExecutedMove(from, to, 'q');
+    }, 45);
+    return () => window.clearTimeout(timer);
+  }, [
+    queuedPremove,
+    activeTab,
+    isGameFinished,
+    isAtLatestPly,
+    latestTurn,
+    playerColor,
+    commitExecutedMove,
+  ]);
+
+  // Clear selected drop piece when turn or mode changes
+  useEffect(() => {
+    setSelectedDropPiece(null);
+  }, [activePly, effectiveModeId, activeTab]);
+
+  // Bot automatic response across ALL Modes (Fog of War, Crazyhouse, KOTH, Three-Check, Chess960, Standard!)
   useEffect(() => {
     if (isOnlineMatch || activeTab !== 'play' || !isAtLatestPly || isGameFinished) {
       setIsBotThinking(false);
@@ -1897,6 +2043,23 @@ export const App: React.FC = () => {
         }
         setIsBotThinking(false);
       }, 320);
+      return () => window.clearTimeout(timer);
+    }
+
+    // 1.5. Crazyhouse (Шведские шахматы) Bot — plays both moves and pocket drops!
+    if (effectiveModeId === 'crazyhouse') {
+      const pocketsNow = computeCrazyhousePockets(startFen, serializedMoves);
+      const timer = window.setTimeout(() => {
+        const chosen = pickCrazyhouseBotMove(fenAtRequest, pocketsNow);
+        if (chosen) {
+          if (chosen.kind === 'drop') {
+            commitCrazyhouseDrop(chosen.piece, chosen.to);
+          } else {
+            commitExecutedMove(chosen.from, chosen.to, chosen.promotion);
+          }
+        }
+        setIsBotThinking(false);
+      }, 340);
       return () => window.clearTimeout(timer);
     }
 
@@ -2361,6 +2524,57 @@ export const App: React.FC = () => {
   const topColor: PieceColor = orientation === 'w' ? 'b' : 'w';
   const bottomColor: PieceColor = orientation;
 
+  const crazyhousePockets = useMemo(
+    () =>
+      effectiveModeId === 'crazyhouse'
+        ? computeCrazyhousePockets(startFen, serializedMoves.slice(0, activePly))
+        : null,
+    [effectiveModeId, startFen, serializedMoves, activePly]
+  );
+
+  const canPremoveNow =
+    activeTab === 'play' &&
+    !isEditorMode &&
+    !isGameFinished &&
+    isAtLatestPly &&
+    (isOnlineMatch || selectedBot.styleTag !== 'human') &&
+    latestTurn !== playerColor;
+
+  const canDropForColor = (side: PieceColor): boolean => {
+    if (
+      isEditorMode ||
+      activeTab !== 'play' ||
+      effectiveModeId !== 'crazyhouse' ||
+      isGameFinished ||
+      !isAtLatestPly
+    ) {
+      return false;
+    }
+    if (latestTurn !== side) return false;
+    if (isOnlineMatch || selectedBot.styleTag !== 'human') {
+      return side === playerColor;
+    }
+    return true;
+  };
+
+  const dropTargets = useMemo(() => {
+    if (!selectedDropPiece || effectiveModeId !== 'crazyhouse') return [];
+    if (!canDropForColor(latestTurn)) return [];
+    return getLegalCrazyhouseDropSquares(viewedFen, selectedDropPiece);
+  }, [
+    selectedDropPiece,
+    effectiveModeId,
+    latestTurn,
+    viewedFen,
+    isEditorMode,
+    activeTab,
+    isGameFinished,
+    isAtLatestPly,
+    isOnlineMatch,
+    selectedBot.styleTag,
+    playerColor,
+  ]);
+
   const onlineOpponentName = useMemo(() => {
     if (!activeOnlineGame || !profile) return null;
     return activeOnlineGame.white_id === profile.id
@@ -2777,19 +2991,56 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  <div className="flex items-center -space-x-1.5">
-                    {topCaptured.slice(0, 8).map((role, idx) => (
-                      <div key={idx} className="w-3.5 h-3.5 sm:w-4 sm:h-4">
-                        <PieceSvg
-                          piece={{ color: topColor === 'w' ? 'b' : 'w', type: role }}
-                        />
+                  {!isEditorMode && effectiveModeId === 'crazyhouse' && crazyhousePockets ? (
+                    <div className="flex items-center gap-1">
+                      {POCKET_PIECE_ORDER.map((role) => {
+                        const count = crazyhousePockets[topColor][role];
+                        if (count <= 0) return null;
+                        const clickable = canDropForColor(topColor);
+                        const isPicked = clickable && selectedDropPiece === role;
+                        return (
+                          <button
+                            key={role}
+                            type="button"
+                            disabled={!clickable}
+                            onClick={() =>
+                              setSelectedDropPiece((prev) => (prev === role ? null : role))
+                            }
+                            className={`relative w-7 h-7 rounded-lg flex items-center justify-center border transition ${
+                              isPicked
+                                ? 'border-emerald-500 bg-emerald-500/20 ring-2 ring-emerald-500/40'
+                                : clickable
+                                ? 'border-indigo-500/30 bg-white dark:bg-zinc-900 hover:border-emerald-500 cursor-pointer'
+                                : 'border-zinc-200 dark:border-white/[0.08] bg-white/60 dark:bg-black/30 opacity-80'
+                            }`}
+                          >
+                            <PieceSvg piece={{ color: topColor, type: role }} className="w-5 h-5" />
+                            {count > 1 && (
+                              <span className="absolute -top-1 -right-1 px-1 rounded-full text-[9px] font-mono font-bold bg-[#5B4FE0] text-white">
+                                {count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center -space-x-1.5">
+                        {topCaptured.slice(0, 8).map((role, idx) => (
+                          <div key={idx} className="w-3.5 h-3.5 sm:w-4 sm:h-4">
+                            <PieceSvg
+                              piece={{ color: topColor === 'w' ? 'b' : 'w', type: role }}
+                            />
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                  {topAdv > 0 && (
-                    <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 ml-0.5">
-                      +{topAdv}
-                    </span>
+                      {topAdv > 0 && (
+                        <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 ml-0.5">
+                          +{topAdv}
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -2818,7 +3069,22 @@ export const App: React.FC = () => {
                     kingInCheckSquare={kingInCheckSquare}
                     visibleSquares={fogVisibleSquares}
                     showHillZones={effectiveModeId === 'king-of-the-hill'}
-                    disabled={activeTab === 'play' && !isOnlineMatch && isBotThinking}
+                    canPremove={canPremoveNow}
+                    premoveColor={playerColor}
+                    queuedPremove={queuedPremove}
+                    onSetPremove={setQueuedPremove}
+                    dropTargets={dropTargets}
+                    onDropPieceOnSquare={(sq) => {
+                      if (selectedDropPiece) {
+                        commitCrazyhouseDrop(selectedDropPiece, sq);
+                      }
+                    }}
+                    disabled={
+                      activeTab === 'play' &&
+                      !isOnlineMatch &&
+                      isBotThinking &&
+                      !canPremoveNow
+                    }
                     promotionTitle={t.playPanel.promotionTitle}
                     arrows={displayedArrows}
                     highlights={highlights}
@@ -2858,7 +3124,40 @@ export const App: React.FC = () => {
                     )}
                   </div>
 
-                  {!isEditorMode && (
+                  {!isEditorMode && effectiveModeId === 'crazyhouse' && crazyhousePockets ? (
+                    <div className="flex items-center gap-1 ml-1">
+                      {POCKET_PIECE_ORDER.map((role) => {
+                        const count = crazyhousePockets[bottomColor][role];
+                        if (count <= 0) return null;
+                        const clickable = canDropForColor(bottomColor);
+                        const isPicked = clickable && selectedDropPiece === role;
+                        return (
+                          <button
+                            key={role}
+                            type="button"
+                            disabled={!clickable}
+                            onClick={() =>
+                              setSelectedDropPiece((prev) => (prev === role ? null : role))
+                            }
+                            className={`relative w-7 h-7 rounded-lg flex items-center justify-center border transition ${
+                              isPicked
+                                ? 'border-emerald-500 bg-emerald-500/20 ring-2 ring-emerald-500/40'
+                                : clickable
+                                ? 'border-indigo-500/30 bg-white dark:bg-zinc-900 hover:border-emerald-500 cursor-pointer'
+                                : 'border-zinc-200 dark:border-white/[0.08] bg-white/60 dark:bg-black/30 opacity-80'
+                            }`}
+                          >
+                            <PieceSvg piece={{ color: bottomColor, type: role }} className="w-5 h-5" />
+                            {count > 1 && (
+                              <span className="absolute -top-1 -right-1 px-1 rounded-full text-[9px] font-mono font-bold bg-[#5B4FE0] text-white">
+                                {count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : !isEditorMode && (
                     <>
                       <div className="flex items-center -space-x-1.5 ml-0.5">
                         {bottomCaptured.slice(0, 8).map((role, idx) => (

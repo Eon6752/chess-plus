@@ -823,3 +823,266 @@ export function pickVariantBotMove(
     return null;
   }
 }
+
+// ============================================================================
+// CRAZYHOUSE (ШВЕДСКИЕ ШАХМАТЫ) ENGINE: POCKET, LEGAL DROPS & BOT DROPS
+// ============================================================================
+
+export type DroppableRole = Exclude<PieceRole, 'k'>;
+
+export interface CrazyhousePockets {
+  w: Record<DroppableRole, number>;
+  b: Record<DroppableRole, number>;
+}
+
+export const POCKET_PIECE_ORDER: DroppableRole[] = ['q', 'r', 'b', 'n', 'p'];
+
+export function computeCrazyhousePockets(
+  startFen: string,
+  moves: SerializedMove[]
+): CrazyhousePockets {
+  const pockets: CrazyhousePockets = {
+    w: { q: 0, r: 0, b: 0, n: 0, p: 0 },
+    b: { q: 0, r: 0, b: 0, n: 0, p: 0 },
+  };
+
+  let turn: PieceColor = parsePseudoFen(startFen).turn;
+
+  for (const m of moves) {
+    if (m.dropPiece) {
+      pockets[turn][m.dropPiece] = Math.max(0, pockets[turn][m.dropPiece] - 1);
+    } else if (m.captured && m.captured !== 'k') {
+      pockets[turn][m.captured] += 1;
+    }
+    turn = turn === 'w' ? 'b' : 'w';
+  }
+
+  return pockets;
+}
+
+function isKingAttackedOnBoard(
+  pieces: Record<string, BoardPiece>,
+  kingColor: PieceColor
+): boolean {
+  let kingSq: string | null = null;
+  for (const [sq, p] of Object.entries(pieces)) {
+    if (p.color === kingColor && p.type === 'k') {
+      kingSq = sq;
+      break;
+    }
+  }
+  if (!kingSq) return false;
+  const enemy: PieceColor = kingColor === 'w' ? 'b' : 'w';
+  const kingCoord = squareToCoords(kingSq);
+
+  // Check attacks by enemy pieces
+  for (const [sq, p] of Object.entries(pieces)) {
+    if (p.color !== enemy) continue;
+    const { col, row } = squareToCoords(sq);
+    const dc = kingCoord.col - col;
+    const dr = kingCoord.row - row;
+    const adc = Math.abs(dc);
+    const adr = Math.abs(dr);
+
+    if (p.type === 'p') {
+      const forward = enemy === 'w' ? -1 : 1;
+      if (dr === forward && adc === 1) return true;
+    } else if (p.type === 'n') {
+      if ((adc === 1 && adr === 2) || (adc === 2 && adr === 1)) return true;
+    } else if (p.type === 'k') {
+      if (adc <= 1 && adr <= 1) return true;
+    } else {
+      const isDiag = adc === adr && adc > 0;
+      const isOrtho = (dc === 0 || dr === 0) && adc + adr > 0;
+      const canDiag = p.type === 'b' || p.type === 'q';
+      const canOrtho = p.type === 'r' || p.type === 'q';
+      if ((isDiag && canDiag) || (isOrtho && canOrtho)) {
+        const stepC = dc === 0 ? 0 : dc > 0 ? 1 : -1;
+        const stepR = dr === 0 ? 0 : dr > 0 ? 1 : -1;
+        let cc = col + stepC;
+        let rr = row + stepR;
+        let blocked = false;
+        while (cc !== kingCoord.col || rr !== kingCoord.row) {
+          const mid = coordsToSquare(cc, rr);
+          if (mid && pieces[mid]) {
+            blocked = true;
+            break;
+          }
+          cc += stepC;
+          rr += stepR;
+        }
+        if (!blocked) return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function getLegalCrazyhouseDropSquares(
+  fen: string,
+  pieceType: DroppableRole
+): string[] {
+  const state = parsePseudoFen(fen);
+  const myColor = state.turn;
+  const legal: string[] = [];
+
+  for (let row = 0; row < 8; row++) {
+    if (pieceType === 'p' && (row === 0 || row === 7)) continue;
+    for (let col = 0; col < 8; col++) {
+      const sq = coordsToSquare(col, row);
+      if (!sq || state.pieces[sq]) continue;
+
+      const testPieces = {
+        ...state.pieces,
+        [sq]: { color: myColor, type: pieceType },
+      };
+      if (!isKingAttackedOnBoard(testPieces, myColor)) {
+        legal.push(sq);
+      }
+    }
+  }
+
+  return legal;
+}
+
+export function executeCrazyhouseDrop(
+  fen: string,
+  pieceType: DroppableRole,
+  to: string
+): {
+  nextFen: string;
+  san: string;
+  isCheck: boolean;
+  isMate: boolean;
+  isOver: boolean;
+} | null {
+  const state = parsePseudoFen(fen);
+  if (state.pieces[to]) return null;
+  const rank = to[1];
+  if (pieceType === 'p' && (rank === '1' || rank === '8')) return null;
+
+  const myColor = state.turn;
+  const nextPieces = {
+    ...state.pieces,
+    [to]: { color: myColor, type: pieceType },
+  };
+  if (isKingAttackedOnBoard(nextPieces, myColor)) return null;
+
+  const nextState: PseudoBoardState = {
+    pieces: nextPieces,
+    turn: myColor === 'w' ? 'b' : 'w',
+    castling: state.castling,
+    enPassant: '-',
+    halfmove: pieceType === 'p' ? 0 : state.halfmove + 1,
+    fullmove: myColor === 'b' ? state.fullmove + 1 : state.fullmove,
+  };
+  const nextFen = serializePseudoFen(nextState);
+
+  let isCheck = false;
+  let isMate = false;
+  let isOver = false;
+  try {
+    const g = new Chess(nextFen);
+    isCheck = g.inCheck();
+    isMate = g.isCheckmate();
+    isOver = g.isGameOver();
+  } catch {
+    isCheck = isKingAttackedOnBoard(nextPieces, nextState.turn);
+  }
+
+  const prefix = pieceType === 'p' ? '' : pieceType.toUpperCase();
+  const suffix = isMate ? '#' : isCheck ? '+' : '';
+  const san = `${prefix}@${to}${suffix}`;
+
+  return { nextFen, san, isCheck, isMate, isOver };
+}
+
+export function pickCrazyhouseBotMove(
+  fen: string,
+  pockets: CrazyhousePockets
+):
+  | { kind: 'move'; from: string; to: string; promotion?: PieceRole }
+  | { kind: 'drop'; piece: DroppableRole; to: string }
+  | null {
+  try {
+    const game = new Chess(fen);
+    const myColor = game.turn();
+    const myPocket = pockets[myColor];
+
+    type Candidate =
+      | { kind: 'move'; from: string; to: string; promotion?: PieceRole; score: number }
+      | { kind: 'drop'; piece: DroppableRole; to: string; score: number };
+
+    const candidates: Candidate[] = [];
+
+    // 1. Evaluate drop candidates from pocket
+    for (const role of POCKET_PIECE_ORDER) {
+      if (myPocket[role] <= 0) continue;
+      const dropSquares = getLegalCrazyhouseDropSquares(fen, role);
+      for (const sq of dropSquares) {
+        const res = executeCrazyhouseDrop(fen, role, sq);
+        if (!res) continue;
+        if (res.isMate) {
+          return { kind: 'drop', piece: role, to: sq };
+        }
+        const { col, row } = squareToCoords(sq);
+        const centerDist = Math.abs(col - 3.5) + Math.abs(row - 3.5);
+        const pieceBonus =
+          role === 'q' ? 140 : role === 'r' ? 85 : role === 'n' ? 75 : role === 'b' ? 70 : 35;
+        let score = pieceBonus + (6 - centerDist) * 14 + (res.isCheck ? 110 : 0);
+
+        // Quick 1-ply safety check: avoid dropping a high-value piece onto an undefended attacked square
+        const nextParsed = parsePseudoFen(res.nextFen);
+        const enemyMoves = new Chess(res.nextFen).moves({ verbose: true });
+        if (enemyMoves.some((em) => em.to === sq)) {
+          score -= role === 'q' ? 420 : role === 'r' ? 240 : 150;
+        }
+        if (Object.keys(nextParsed.pieces).length > 0) {
+          candidates.push({ kind: 'drop', piece: role, to: sq, score });
+        }
+      }
+    }
+
+    // 2. Evaluate normal board moves
+    const moves = game.moves({ verbose: true });
+    for (const m of moves) {
+      game.move(m);
+      if (game.isCheckmate()) {
+        game.undo();
+        return { kind: 'move', from: m.from, to: m.to, promotion: m.promotion };
+      }
+      const capVal =
+        m.captured === 'q'
+          ? 900
+          : m.captured === 'r'
+          ? 500
+          : m.captured === 'b' || m.captured === 'n'
+          ? 320
+          : m.captured === 'p'
+          ? 100
+          : 0;
+      const checkBonus = game.inCheck() ? 65 : 0;
+      const { col, row } = squareToCoords(m.to);
+      const centerBonus = Math.round((6 - (Math.abs(col - 3.5) + Math.abs(row - 3.5))) * 10);
+      game.undo();
+
+      candidates.push({
+        kind: 'move',
+        from: m.from,
+        to: m.to,
+        promotion: m.promotion,
+        score: capVal + checkBonus + centerBonus + Math.random() * 18,
+      });
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (best.kind === 'drop') {
+      return { kind: 'drop', piece: best.piece, to: best.to };
+    }
+    return { kind: 'move', from: best.from, to: best.to, promotion: best.promotion };
+  } catch {
+    return null;
+  }
+}

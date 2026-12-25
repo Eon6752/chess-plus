@@ -238,6 +238,36 @@ export const GAME_MODES: GameModeDefinition[] = [
     },
   },
   {
+    id: 'crazyhouse',
+    available: true,
+    badge: { ru: 'Новое', en: 'New' },
+    iconName: 'layers',
+    name: {
+      ru: 'Шведские шахматы',
+      en: 'Crazyhouse',
+    },
+    description: {
+      ru: 'Все съеденные фигуры соперника попадают в ваш карман резерва — в любой свой ход их можно выставить на доску!',
+      en: 'Every enemy piece you capture enters your reserve pocket — drop them back onto the board as your own on any turn!',
+    },
+    winCondition: {
+      ru: 'Поставьте мат королю соперника (обычным ходом или сбросом фигуры)',
+      en: 'Checkmate the opponent’s King (by normal move or piece drop)',
+    },
+    rules: {
+      ru: [
+        'Каждая съеденная фигура соперника переходит в ваш «карман» рядом с доской уже вашего цвета.',
+        'Вместо обычного хода нажмите на фигуру в кармане и выставьте её на любую свободную клетку (пешки нельзя ставить на 1-ю и 8-ю линии).',
+        'Сбросом фигуры из кармана можно закрыться от шаха, объявить шах или сразу поставить мат!',
+      ],
+      en: [
+        'Every enemy piece you capture joins your reserve pocket beside the board in your own color.',
+        'Instead of moving on the board, click a pocket piece and drop it onto any empty square (Pawns cannot be dropped on the 1st or 8th rank).',
+        'Dropped pieces can legally block checks, deliver check, or even deliver instant checkmate!',
+      ],
+    },
+  },
+  {
     id: 'king-of-the-hill',
     available: true,
     iconName: 'sparkles',

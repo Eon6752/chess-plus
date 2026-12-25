@@ -118,6 +118,7 @@ export interface BotProfile {
 export type GameModeId =
   | 'standard'
   | 'fog-of-war'
+  | 'crazyhouse'
   | 'king-of-the-hill'
   | 'three-check'
   | 'chess960';
@@ -160,6 +161,7 @@ export interface SerializedMove {
   from: string;
   to: string;
   promotion?: PieceRole;
+  dropPiece?: Exclude<PieceRole, 'k'>;
   san: string;
   captured?: PieceRole;
   flags?: string;
