@@ -2475,6 +2475,7 @@ export const App: React.FC = () => {
 
   // Auto-execute queued Premove the instant it becomes the player's turn!
   const latestTurn = useMemo(() => parsePseudoFen(latestFen).turn, [latestFen]);
+  const premoveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!queuedPremove) return;
@@ -2486,10 +2487,11 @@ export const App: React.FC = () => {
 
     const { from, to } = queuedPremove;
     setQueuedPremove(null);
-    const timer = window.setTimeout(() => {
+    if (premoveTimerRef.current) window.clearTimeout(premoveTimerRef.current);
+    premoveTimerRef.current = window.setTimeout(() => {
+      premoveTimerRef.current = null;
       commitExecutedMove(from, to, 'q');
     }, 45);
-    return () => window.clearTimeout(timer);
   }, [
     queuedPremove,
     activeTab,
@@ -2524,7 +2526,7 @@ export const App: React.FC = () => {
         setTrainerSession(null);
         setOpeningSubMode('explorer');
       } else if (
-        (nextTab === 'analysis' || nextTab === 'bots') &&
+        (nextTab === 'analysis' || nextTab === 'bots' || (nextTab === 'play' && !isOnlineMatch)) &&
         (activeTab === 'learn' || activeTab === 'openings')
       ) {
         setStartFen(STANDARD_START_FEN);
@@ -2542,10 +2544,11 @@ export const App: React.FC = () => {
       if (nextTab !== 'learn') {
         setLearnSession(null);
       }
+      setQueuedPremove(null);
       setShowCoachArrow(false);
       setActiveTab(nextTab);
     },
-    [activeTab]
+    [activeTab, isOnlineMatch]
   );
 
   // Coach Mode: evaluate each player move with Stockfish + generate strategic plan commentary
@@ -2555,11 +2558,14 @@ export const App: React.FC = () => {
       activeTab !== 'play' ||
       isOnlineMatch ||
       effectiveModeId === 'fog-of-war' ||
+      effectiveModeId === 'crazyhouse' ||
       serializedMoves.length === 0
     ) {
-      if (serializedMoves.length === 0) {
+      coachReqIdRef.current++;
+      setCoachThinking(false);
+      if (serializedMoves.length === 0 || !coachEnabled) {
         setCoachFeedback(null);
-        setCoachThinking(false);
+        setShowCoachArrow(false);
       }
       return;
     }
@@ -2853,6 +2859,10 @@ export const App: React.FC = () => {
         : 1;
 
     const nextLen = Math.max(0, serializedMoves.length - stepsBack);
+    coachReqIdRef.current++;
+    setCoachFeedback(null);
+    setCoachThinking(false);
+    setShowCoachArrow(false);
     setSerializedMoves((prev) => prev.slice(0, nextLen));
     setFensByPly((prev) => prev.slice(0, nextLen + 1));
     setActivePly(nextLen);
@@ -3337,7 +3347,7 @@ export const App: React.FC = () => {
         unlockedItems={unlockedItems}
         onOpenConstructorMode={(mode) => {
           setConstructorMode(mode);
-          setActiveTab('bots');
+          handleNavigateTab('bots');
         }}
         t={t}
         onlineCount={onlineUsers.length}
@@ -3386,7 +3396,7 @@ export const App: React.FC = () => {
           onShowModeRules={setRulesModalModeId}
           customLobbyFen={customLobbyFen}
           onResetCustomLobbyFen={() => setCustomLobbyFen(STANDARD_START_FEN)}
-          onNavigate={setActiveTab}
+          onNavigate={handleNavigateTab}
           onChallengeUser={handleChallengeUser}
           onCancelOutgoingChallenge={handleCancelOutgoingChallenge}
           onCreateInviteRoom={handleCreateInviteRoom}
@@ -3412,7 +3422,7 @@ export const App: React.FC = () => {
           onToggleLanguage={() => setLanguage((prev) => (prev === 'ru' ? 'en' : 'ru'))}
           profile={profile}
           t={t}
-          onNavigate={setActiveTab}
+          onNavigate={handleNavigateTab}
           onChallengeBot={(botId) => {
             setActiveOnlineGame(null);
             setSelectedBotId(botId);
