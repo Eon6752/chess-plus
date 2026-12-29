@@ -3879,13 +3879,20 @@ export const App: React.FC = () => {
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-zinc-700 dark:text-zinc-300 leading-snug line-clamp-2">
-                      {coachFeedback
-                        ? `${coachFeedback.comment[language]} ${coachFeedback.plan[language]}`
-                        : language === 'ru'
-                        ? 'Делай ход — я оценю каждое твоё решение и подскажу лучший план!'
-                        : 'Make your move — I’ll grade every move and guide your strategic plan!'}
-                    </p>
+                    <div className="max-h-[96px] overflow-y-auto lg:max-h-none space-y-0.5 pr-0.5">
+                      <p className="text-[11px] sm:text-xs text-zinc-800 dark:text-zinc-200 leading-snug font-medium">
+                        {coachFeedback
+                          ? coachFeedback.comment[language]
+                          : language === 'ru'
+                          ? 'Делай ход — я разберу каждое твоё решение в стиле GothamChess и подскажу лучший план!'
+                          : 'Make your move — I’ll roast blunders, hype up brilliance, and guide your plan!'}
+                      </p>
+                      {coachFeedback && (
+                        <p className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-400 leading-snug">
+                          {coachFeedback.plan[language]}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

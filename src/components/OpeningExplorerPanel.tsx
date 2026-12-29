@@ -175,17 +175,17 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
 
   return (
     <section className="flex w-full max-h-[38dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
-      <div className="flex flex-col h-full p-4 gap-3 overflow-hidden">
-        {/* Top Header */}
+      <div className="flex flex-col h-full p-2.5 sm:p-4 gap-2 sm:gap-3 overflow-hidden">
+        {/* Top Header + Stockfish Toggle at Top */}
         <div className="flex items-center justify-between gap-2 shrink-0">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-bold tracking-tight flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF]" />
-              <span>
+              <BookOpen className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+              <span className="truncate">
                 {language === 'ru' ? 'База и дебюты' : 'Opening Database'}
               </span>
             </h2>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <p className="hidden lg:block text-[11px] text-zinc-500 dark:text-zinc-400">
               {subMode === 'explorer'
                 ? language === 'ru'
                   ? 'Безлимитная база партий мастеров и игроков'
@@ -195,7 +195,73 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                 : 'Pick an opening and drill its key branches'}
             </p>
           </div>
+          {subMode === 'explorer' && (
+            <button
+              type="button"
+              onClick={onToggleEngineMoves}
+              title={
+                language === 'ru'
+                  ? 'Показывать лучшие ходы Stockfish'
+                  : 'Show Stockfish best moves'
+              }
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border shrink-0 ${
+                showEngineMoves
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                  : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-white/[0.08] hover:text-zinc-900 dark:hover:text-white'
+              }`}
+            >
+              <Cpu className="w-3.5 h-3.5" />
+              <span>{language === 'ru' ? 'Движок' : 'Engine'}</span>
+            </button>
+          )}
         </div>
+
+        {/* Ultra-compact 1-line Stockfish Best Moves strip at top when enabled */}
+        {subMode === 'explorer' && showEngineMoves && (
+          <div className="flex items-center gap-1.5 overflow-x-auto rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-2 py-1 shrink-0">
+            <span className="font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+              {engineLoading ? (
+                <Loader2 className="w-3 h-3 animate-spin inline" />
+              ) : engineEval ? (
+                engineEval.mateIn !== null
+                  ? `${engineEval.mateIn > 0 ? '+' : '-'}M${Math.abs(engineEval.mateIn)}`
+                  : `${engineEval.evalWhiteCp >= 0 ? '+' : ''}${(engineEval.evalWhiteCp / 100).toFixed(1)}`
+              ) : (
+                'SF'
+              )}
+            </span>
+            {engineEval?.topLines && engineEval.topLines.length > 0 ? (
+              engineEval.topLines.slice(0, 3).map((line, idx) => (
+                <button
+                  key={`${line.from}${line.to}-${idx}`}
+                  type="button"
+                  onClick={() => onPlayExplorerMove(line.from, line.to)}
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap transition border ${
+                    idx === 0
+                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-white/80 dark:bg-black/40 border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  <span>{line.san}</span>
+                  <span className="opacity-75">
+                    {line.evalWhiteCp >= 0 ? '+' : ''}
+                    {(line.evalWhiteCp / 100).toFixed(1)}
+                  </span>
+                </button>
+              ))
+            ) : !engineLoading && engineEval?.bestMoveSan && engineEval.bestMoveFrom && engineEval.bestMoveTo ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onPlayExplorerMove(engineEval.bestMoveFrom!, engineEval.bestMoveTo!)
+                }
+                className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
+              >
+                {engineEval.bestMoveSan}
+              </button>
+            ) : null}
+          </div>
+        )}
 
         {/* 2-Tab Switcher: Database Explorer vs Opening Trainer */}
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
@@ -227,10 +293,10 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
 
         {/* ================= SUBMODE 1: UNLIMITED OPENING DATABASE ================= */}
         {subMode === 'explorer' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden">
             {/* Source Switcher + Opening Name Banner */}
-            <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.03] p-2.5 space-y-2 shrink-0">
-              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.03] px-2 py-1.5 sm:p-2.5 space-y-1.5 shrink-0">
+              <div className="flex items-center justify-between gap-1.5">
                 <div className="inline-flex rounded-lg p-0.5 bg-zinc-200/70 dark:bg-black/40">
                   {(
                     [
@@ -244,7 +310,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                       key={tier.id}
                       type="button"
                       onClick={() => onChangeExplorerSource(tier.id)}
-                      className={`px-2 py-1 rounded-md text-[10px] font-semibold transition ${
+                      className={`px-2 py-0.5 sm:py-1 rounded-md text-[10px] font-semibold transition ${
                         explorerSource === tier.id
                           ? 'bg-white dark:bg-[#1A1C26] text-zinc-900 dark:text-white shadow-xs'
                           : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -255,93 +321,17 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   ))}
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onToggleEngineMoves}
-                    title={
-                      language === 'ru'
-                        ? 'Показывать лучшие ходы Stockfish'
-                        : 'Show Stockfish best moves'
-                    }
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                      showEngineMoves
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
-                        : 'bg-white/70 dark:bg-black/30 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-white/[0.08] hover:text-zinc-800 dark:hover:text-zinc-200'
-                    }`}
-                  >
-                    <Cpu className="w-3 h-3" />
-                    <span>{language === 'ru' ? 'Лучшие ходы' : 'Best moves'}</span>
-                  </button>
-
-                  {explorerLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B4FE0] dark:text-[#CBB7FF]" />
-                  ) : explorerData ? (
-                    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                      {formatGameCount(explorerData.total)}{' '}
-                      {language === 'ru' ? 'парт.' : 'games'}
-                    </span>
-                  ) : null}
-                </div>
+                {explorerLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+                ) : explorerData ? (
+                  <span className="text-[10px] sm:text-[11px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
+                    {formatGameCount(explorerData.total)}
+                  </span>
+                ) : null}
               </div>
 
-              {showEngineMoves && (
-                <div className="pt-1.5 border-t border-zinc-200/70 dark:border-white/[0.06] space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                      <Cpu className="w-3 h-3" />
-                      <span>Stockfish 18</span>
-                    </span>
-                    {engineLoading ? (
-                      <span className="inline-flex items-center gap-1 text-zinc-400 font-mono text-[10px]">
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                        <span>{language === 'ru' ? 'Считаю…' : 'Thinking…'}</span>
-                      </span>
-                    ) : engineEval ? (
-                      <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                        {engineEval.mateIn !== null
-                          ? `${engineEval.mateIn > 0 ? '+' : '-'}M${Math.abs(engineEval.mateIn)}`
-                          : `${engineEval.evalWhiteCp >= 0 ? '+' : ''}${(engineEval.evalWhiteCp / 100).toFixed(1)}`}
-                      </span>
-                    ) : null}
-                  </div>
-                  {engineEval && engineEval.topLines && engineEval.topLines.length > 0 ? (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {engineEval.topLines.slice(0, 3).map((line, idx) => (
-                        <button
-                          key={`${line.from}${line.to}-${idx}`}
-                          type="button"
-                          onClick={() => onPlayExplorerMove(line.from, line.to)}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-bold transition border ${
-                            idx === 0
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/25'
-                              : 'bg-white dark:bg-black/40 border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/40'
-                          }`}
-                        >
-                          <span>{line.san}</span>
-                          <span className="text-[10px] opacity-75">
-                            {line.evalWhiteCp >= 0 ? '+' : ''}
-                            {(line.evalWhiteCp / 100).toFixed(1)}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : !engineLoading && engineEval?.bestMoveSan && engineEval.bestMoveFrom && engineEval.bestMoveTo ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onPlayExplorerMove(engineEval.bestMoveFrom!, engineEval.bestMoveTo!)
-                      }
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
-                    >
-                      <span>{engineEval.bestMoveSan}</span>
-                    </button>
-                  ) : null}
-                </div>
-              )}
-
               {explorerData?.openingName && (
-                <div className="flex items-center gap-1.5 text-xs">
+                <div className="hidden lg:flex items-center gap-1.5 text-xs">
                   {explorerData.eco && (
                     <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF] shrink-0">
                       {explorerData.eco}
@@ -354,8 +344,8 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               )}
             </div>
 
-            {/* Explorer Move Statistics Table (Clickable moves + W/D/B bars) */}
-            <div className="flex-1 min-h-[140px] rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/40 dark:bg-black/25 overflow-hidden flex flex-col">
+            {/* Explorer Move Statistics Table (Scrollable W/D/B percentages!) */}
+            <div className="flex-1 min-h-0 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/40 dark:bg-black/25 overflow-hidden flex flex-col">
               <div className="grid grid-cols-[54px_56px_1fr] gap-2 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.06] shrink-0">
                 <span>{language === 'ru' ? 'Ход' : 'Move'}</span>
                 <span className="text-right">{language === 'ru' ? 'Партии' : 'Games'}</span>
@@ -438,7 +428,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               </div>
 
               {explorerData?.topGames && explorerData.topGames.length > 0 && (
-                <div className="border-t border-zinc-200/80 dark:border-white/[0.06] px-2.5 py-1.5 bg-zinc-100/50 dark:bg-white/[0.02] shrink-0">
+                <div className="hidden lg:block border-t border-zinc-200/80 dark:border-white/[0.06] px-2.5 py-1.5 bg-zinc-100/50 dark:bg-white/[0.02] shrink-0">
                   <div className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
                     {language === 'ru' ? 'Топ-партии в этой позиции' : 'Top Reference Games'}
                   </div>
@@ -469,8 +459,8 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               )}
             </div>
 
-            {/* Compact Current Line Strip + Step Controls */}
-            <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/40 dark:bg-black/25 overflow-hidden shrink-0">
+            {/* Compact Current Line Strip + Step Controls (desktop only so mobile moves table scrolls freely) */}
+            <div className="hidden lg:block rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/40 dark:bg-black/25 overflow-hidden shrink-0">
               <div className="px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto text-xs font-mono min-h-[32px]">
                 {movePairs.length === 0 ? (
                   <span className="text-[11px] font-sans text-zinc-400">
@@ -554,8 +544,8 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               </div>
             </div>
 
-            {/* Footer Actions */}
-            <div className="grid grid-cols-2 gap-2 shrink-0">
+            {/* Footer Actions (desktop only so mobile percentages have maximum scrollable height) */}
+            <div className="hidden lg:grid grid-cols-2 gap-2 shrink-0">
               <button
                 type="button"
                 onClick={onAnalyzeCurrentLine}
