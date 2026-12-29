@@ -513,4 +513,596 @@ export const OPENING_CATALOG: OpeningFamily[] = [
       },
     ],
   },
+
+  // ================= 5. ITALIAN GAME & EVANS GAMBIT (WHITE — 7 BRANCHES) =================
+  {
+    id: 'italian-evans',
+    side: 'w',
+    ecoRange: 'C50–C59',
+    name: { ru: 'Итальянская и Гамбит Эванса', en: 'Italian Game & Evans Gambit' },
+    summary: {
+      ru: 'Классика атаки на пункт f7: от спокойной Тишайшей игры до ураганного Гамбита Эванса (4. b4!) и Атаки Жареной печени.',
+      en: 'Classic f7 attacks: from positional Giuoco Pianissimo to the explosive Evans Gambit (4. b4!) and Fried Liver.',
+    },
+    branches: [
+      {
+        id: 'italian-evans-accepted',
+        eco: 'C52',
+        name: { ru: 'Гамбит Эванса принятый (4. b4 Bxb4)', en: 'Evans Gambit Accepted (4. b4!)' },
+        idea: {
+          ru: 'Жертвуем пешку b4, чтобы с темпом построить мощный центр c3+d4 и обрушиться на короля чёрных!',
+          en: 'Sacrifice the b4 pawn to build a steamrolling c3+d4 center with blazing tempo!',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4', 'c3', 'Ba5', 'd4', 'exd4', 'O-O', 'd6', 'cxd4'],
+      },
+      {
+        id: 'italian-evans-declined',
+        eco: 'C51',
+        name: { ru: 'Гамбит Эванса отказанный (4...Bb6)', en: 'Evans Gambit Declined (4...Bb6)' },
+        idea: {
+          ru: 'Захватываем огромное пространство на ферзевом фланге ходами a4–a5 и душим фигуры чёрных.',
+          en: 'Seize huge queenside space with a4–a5 and cramp Black’s pieces.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bb6', 'a4', 'a6', 'Nc3', 'Nf6', 'Nd5', 'Nxd5', 'exd5'],
+      },
+      {
+        id: 'italian-fried-liver',
+        eco: 'C57',
+        name: { ru: 'Атака Жареной печени (4. Ng5)', en: 'Fried Liver Attack (4. Ng5)' },
+        idea: {
+          ru: 'Если чёрные берут 5...Nxd5??, жертвуем коня на f7, вытаскиваем короля в центр и атакуем со всех сторон!',
+          en: 'Punish 5...Nxd5 with 6. Nxf7! Kxf7 7. Qf3+, dragging Black’s King into a deadly crossfire.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Nxd5', 'Nxf7', 'Kxf7', 'Qf3+', 'Ke6', 'Nc3'],
+      },
+      {
+        id: 'italian-polerio',
+        eco: 'C58',
+        name: { ru: 'Защита двух коней: 5...Na5 (Полэрио)', en: 'Two Knights: 5...Na5 (Polerio)' },
+        idea: {
+          ru: 'Даём шах Bb5+, сохраняем лишнюю пешку d5 и переводим ферзя на f3 для контроля ключевых полей.',
+          en: 'Check with Bb5+, keep the extra pawn, and consolidate cleanly with Bd3 and Qf3.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5', 'd5', 'exd5', 'Na5', 'Bb5+', 'c6', 'dxc6', 'bxc6', 'Be2'],
+      },
+      {
+        id: 'italian-giuoco-piano',
+        eco: 'C54',
+        name: { ru: 'Тишайшая игра (Giuoco Pianissimo)', en: 'Giuoco Pianissimo (4. c3 Nf6 5. d3)' },
+        idea: {
+          ru: 'Современный гроссмейстерский выбор: медленно переводим коня Nbd2–f1–g3 и готовим прорыв d4.',
+          en: 'Modern GM choice: maneuver Nbd2–f1–g3 and prepare a devastating central break.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3', 'd6', 'O-O', 'a6', 'Re1', 'O-O', 'Bb3'],
+      },
+      {
+        id: 'italian-center-attack',
+        eco: 'C54',
+        name: { ru: 'Классическая атака в центре (4. c3 Nf6 5. d4)', en: 'Classical Center Attack (5. d4)' },
+        idea: {
+          ru: 'Мгновенно вскрываем центр ходом d4 — динамичная позиция с активными слонами и ладьями.',
+          en: 'Blast the center open immediately with d4 for rapid, open-file piece play.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4', 'exd4', 'cxd4', 'Bb4+', 'Bd2', 'Bxd2+', 'Nbxd2'],
+      },
+      {
+        id: 'italian-hungarian',
+        eco: 'C50',
+        name: { ru: 'Против Венгерской защиты (3...Be7)', en: 'Vs Hungarian Defense (3...Be7)' },
+        idea: {
+          ru: 'Чёрные играют пассивно — немедленно прорываемся ходом 4. d4! и захватываем центр.',
+          en: 'Meet Black’s passive 3...Be7 with an immediate 4. d4! to dominate the center.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Be7', 'd4', 'd6', 'd5', 'Nb8', 'Bd3', 'Nf6', 'c4', 'O-O', 'Nc3'],
+      },
+    ],
+  },
+
+  // ================= 6. KING'S & VIENNA GAMBITS (WHITE — 6 BRANCHES) =================
+  {
+    id: 'kings-vienna-gambit',
+    side: 'w',
+    ecoRange: 'C25–C39',
+    name: { ru: 'Королевский и Венский гамбиты', en: "King's & Vienna Gambits" },
+    summary: {
+      ru: 'Романтические и смертельно опасные гамбиты с f4: вскрываем вертикаль f, захватываем центр и штурмуем короля!',
+      en: 'Romantic and lethal f4 gambits: blast open the f-file, seize the center, and storm the enemy King!',
+    },
+    branches: [
+      {
+        id: 'vienna-gambit-accepted',
+        eco: 'C29',
+        name: { ru: 'Венский гамбит принятый (3. f4 exf4?)', en: 'Vienna Gambit Accepted (3...exf4?)' },
+        idea: {
+          ru: 'На принятие гамбита мгновенно толкаем 4. e5!, сгоняя коня f6 обратно на g8 и захватывая всё пространство!',
+          en: 'Punish 3...exf4? immediately with 4. e5! kicking the f6 Knight all the way back to g8!',
+        },
+        moves: ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'exf4', 'e5', 'Ng8', 'Nf3', 'd6', 'd4', 'dxe5', 'Qe2', 'Nc6', 'Bxf4'],
+      },
+      {
+        id: 'vienna-gambit-main',
+        eco: 'C29',
+        name: { ru: 'Венский гамбит: главный ответ (3...d5)', en: 'Vienna Gambit Mainline (3...d5)' },
+        idea: {
+          ru: 'Против лучшего ответа 3...d5 бьём 4. fxe5 Nxe4 5. Qf3! и создаём острейшее давление на центр.',
+          en: 'Meet the best defense 3...d5 with 4. fxe5 Nxe4 5. Qf3! for fierce tactical pressure.',
+        },
+        moves: ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5', 'fxe5', 'Nxe4', 'Qf3', 'f5', 'd3', 'Nxc3', 'bxc3', 'd4', 'Qg3'],
+      },
+      {
+        id: 'vienna-copycat',
+        eco: 'C26',
+        name: { ru: 'Венская партия: гамбит против 2...Nc6', en: 'Vienna Game vs 2...Nc6 (3. Bc4)' },
+        idea: {
+          ru: 'Развиваем слона c4 и готовим удар f4 в нужный момент с мощной атакой на f7.',
+          en: 'Develop Bc4 smoothly and unleash a timed f4 break against Black’s kingside.',
+        },
+        moves: ['e4', 'e5', 'Nc3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bb4', 'Ne2', 'd5', 'exd5', 'Nxd5', 'O-O', 'Be6', 'f4'],
+      },
+      {
+        id: 'kg-accepted-kieseritzky',
+        eco: 'C39',
+        name: { ru: 'Королевский гамбит: гамбит Кизерицкого', en: "King's Gambit: Kieseritzky (5. Ne5)" },
+        idea: {
+          ru: 'Классика XIX века: после 3. Nf3 g5 подрываем h4, забираем центр и атакуем по линии f.',
+          en: 'Classic 19th-century romance: undermine g5 with h4 and leap into e5 for an all-out attack.',
+        },
+        moves: ['e4', 'e5', 'f4', 'exf4', 'Nf3', 'g5', 'h4', 'g4', 'Ne5', 'Nf6', 'd4', 'd6', 'Nd3', 'Nxe4', 'Bxf4'],
+      },
+      {
+        id: 'kg-fischer',
+        eco: 'C34',
+        name: { ru: 'Королевский гамбит: защита Фишера (3...d6)', en: "King's Gambit: Fischer Defense (3...d6)" },
+        idea: {
+          ru: 'Против хладнокровной защиты Бобби Фишера захватываем центр d4 и развиваем слона c4 с атакой.',
+          en: 'Counter Bobby Fischer’s 3...d6 with a classical d4 center and rapid development.',
+        },
+        moves: ['e4', 'e5', 'f4', 'exf4', 'Nf3', 'd6', 'd4', 'g5', 'h4', 'g4', 'Ng1', 'Bh6', 'Nc3', 'Nf6', 'Nge2'],
+      },
+      {
+        id: 'kg-falkbeer',
+        eco: 'C31',
+        name: { ru: 'Против контргамбита Фалькбеера (2...d5)', en: 'Vs Falkbeer Countergambit (2...d5)' },
+        idea: {
+          ru: 'Принимаем вызов 3. exd5 e4 4. d3!, разрушая клин чёрных и оставаясь с лишней пешкой.',
+          en: 'Break up Black’s e4 wedge immediately with 4. d3! and consolidate the extra pawn.',
+        },
+        moves: ['e4', 'e5', 'f4', 'd5', 'exd5', 'e4', 'd3', 'Nf6', 'dxe4', 'Nxe4', 'Nf3', 'Bc5', 'Qe2', 'Bf2+', 'Kd1'],
+      },
+    ],
+  },
+
+  // ================= 7. RUY LOPEZ / SPANISH GAME (WHITE — 6 BRANCHES) =================
+  {
+    id: 'ruy-lopez',
+    side: 'w',
+    ecoRange: 'C60–C99',
+    name: { ru: 'Испанская партия (Руй Лопес)', en: 'Ruy Lopez (Spanish Game)' },
+    summary: {
+      ru: 'Король дебютов: глубокое стратегическое давление на центр и пункт e5, любимый дебют чемпионов мира.',
+      en: 'The king of openings: deep strategic pressure on e5 and the center, favored by World Champions.',
+    },
+    branches: [
+      {
+        id: 'ruy-morphy-closed',
+        eco: 'C84',
+        name: { ru: 'Закрытая Испанка (3...a6 4. Ba4 Nf6)', en: 'Closed Ruy Lopez (Morphy Defense)' },
+        idea: {
+          ru: 'Классический план: рокировка, Re1, c3 и d4 — строим идеальный пешечный центр и атакуем короля.',
+          en: 'Castle, play Re1, c3, and d4 to construct a textbook center and kingside attack.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5', 'Bb3', 'd6', 'c3'],
+      },
+      {
+        id: 'ruy-berlin',
+        eco: 'C65',
+        name: { ru: 'Против Берлинской стены (3...Nf6)', en: 'Vs Berlin Defense (3...Nf6)' },
+        idea: {
+          ru: 'Современная Анти-Берлинская система с 4. d3 — уходим от сухого эндшпиля и сохраняем фигуры для атаки.',
+          en: 'Play the modern Anti-Berlin 4. d3 to keep Queens on the board and fight for a kingside attack.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Bc5', 'c3', 'O-O', 'O-O', 'd6', 'h3', 'a6', 'Ba4'],
+      },
+      {
+        id: 'ruy-exchange',
+        eco: 'C68',
+        name: { ru: 'Разменный вариант Фишера (4. Bxc6)', en: 'Exchange Variation (4. Bxc6)' },
+        idea: {
+          ru: 'Сдваиваем пешки чёрных и идём в выигранный пешечный эндшпиль 4 на 3 на королевском фланге.',
+          en: 'Double Black’s c-pawns and play for a winning 4-vs-3 kingside pawn majority.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6', 'dxc6', 'O-O', 'f6', 'd4', 'exd4', 'Nxd4', 'c5', 'Nb3'],
+      },
+      {
+        id: 'ruy-anti-marshall',
+        eco: 'C88',
+        name: { ru: 'Анти-Маршалл (8. a4)', en: 'Anti-Marshall (8. a4)' },
+        idea: {
+          ru: 'Предотвращаем острый гамбит Маршалла 8...d5 и забираем линию a в позиционной борьбе.',
+          en: 'Sidestep Black’s sharp Marshall Attack with 8. a4 and fight for the a-file.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7', 'Re1', 'b5', 'Bb3', 'O-O', 'a4'],
+      },
+      {
+        id: 'ruy-schliemann',
+        eco: 'C63',
+        name: { ru: 'Против гамбита Яниша / Шлимана (3...f5)', en: 'Vs Schliemann Gambit (3...f5)' },
+        idea: {
+          ru: 'Спокойно развиваемся ходом 4. Nc3!, избегая ловушек и наказывая ослабленную диагональ a2–g8.',
+          en: 'Meet Black’s aggressive 3...f5 with 4. Nc3! to exploit the weakened kingside.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'f5', 'Nc3', 'fxe4', 'Nxe4', 'd5', 'Nxe5', 'dxe4', 'Nxc6', 'Qd5', 'c4'],
+      },
+      {
+        id: 'ruy-steinitz',
+        eco: 'C62',
+        name: { ru: 'Против защиты Стейница (3...d6)', en: 'Vs Steinitz Defense (3...d6)' },
+        idea: {
+          ru: 'Чёрные играют тесно — немедленно вскрываем центр ходом 4. d4! и захватываем пространство.',
+          en: 'Punish Black’s cramped 3...d6 with an immediate 4. d4! central strike.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'd6', 'd4', 'Bd7', 'Nc3', 'Nf6', 'O-O', 'Be7', 'Re1', 'exd4', 'Nxd4'],
+      },
+    ],
+  },
+
+  // ================= 8. LONDON SYSTEM & JOBAVA (WHITE — 5 BRANCHES) =================
+  {
+    id: 'london-system',
+    side: 'w',
+    ecoRange: 'D02',
+    name: { ru: 'Лондонская система и Джобава', en: 'London System & Jobava' },
+    summary: {
+      ru: 'Сверхнадёжная универсальная система с Bf4 и мощный атакующий вариант Джобавы (2. Nc3 + 3. Bf4).',
+      en: 'Rock-solid universal system with Bf4 plus the sharp attacking Jobava London (2. Nc3 + 3. Bf4).',
+    },
+    branches: [
+      {
+        id: 'london-classic',
+        eco: 'D02',
+        name: { ru: 'Классическая пирамида (d4-Bf4-e3-c3)', en: 'Classic London Pyramid' },
+        idea: {
+          ru: 'Строим железобетонную пешечную пирамиду и ставим коня на форпост e5 с атакой на короля.',
+          en: 'Build the rock-solid pyramid and plant a monster Knight on e5 for a kingside attack.',
+        },
+        moves: ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6', 'Nd2', 'c5', 'c3', 'Nc6', 'Ngf3', 'Bd6', 'Bg3', 'O-O', 'Bd3'],
+      },
+      {
+        id: 'london-vs-c5',
+        eco: 'D02',
+        name: { ru: 'Против раннего ...c5 и ...Qb6', en: 'Vs Early ...c5 & ...Qb6' },
+        idea: {
+          ru: 'Не боимся нападения на b2 — защищаем c3, развиваемся и захватываем центр.',
+          en: 'Calmly meet ...Qb6 with Qb3 or c3, trading Queens or keeping a rock-solid structure.',
+        },
+        moves: ['d4', 'd5', 'Bf4', 'c5', 'e3', 'Nc6', 'c3', 'Nf6', 'Nd2', 'Qb6', 'Qb3', 'c4', 'Qc2', 'g6', 'e4'],
+      },
+      {
+        id: 'london-jobava',
+        eco: 'D00',
+        name: { ru: 'Атака Джобавы (2. Nc3 + 3. Bf4)', en: 'Jobava London (2. Nc3 + 3. Bf4)' },
+        idea: {
+          ru: 'Грозим вилкой Nb5–c7+, играем агрессивно с e3, Qd2 и длинной рокировкой!',
+          en: 'Threaten Nb5–c7+ immediately and launch an aggressive opposite-side castling attack!',
+        },
+        moves: ['d4', 'd5', 'Nc3', 'Nf6', 'Bf4', 'e6', 'Nb5', 'Na6', 'e3', 'c6', 'Nc3', 'Bb4', 'Bd3', 'O-O', 'Nf3'],
+      },
+      {
+        id: 'london-vs-kid',
+        eco: 'A48',
+        name: { ru: 'Против Староиндийской (1...Nf6 2...g6)', en: "Vs King's Indian Setup (...g6)" },
+        idea: {
+          ru: 'Против ...g6–...Bg7 играем с Nc3, Qd2 и Bh6, меняя сильного слона чёрных и атакуя h4–h5!',
+          en: 'Play Nc3, Qd2, and Bh6 to trade Black’s prized g7 Bishop and launch an h4–h5 storm!',
+        },
+        moves: ['d4', 'Nf6', 'Bf4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'Qd2', 'O-O', 'O-O-O', 'c6', 'Bh6', 'b5', 'f3'],
+      },
+      {
+        id: 'london-vs-bf5',
+        eco: 'D02',
+        name: { ru: 'Симметричный Лондон (2...Bf5)', en: 'Symmetrical London (2...Bf5)' },
+        idea: {
+          ru: 'Если чёрные копируют Bf5, немедленно пробиваем c4! и Qb3, атакуя ослабленный пункт b7.',
+          en: 'Punish Black’s symmetrical ...Bf5 with c4! and Qb3 targeting the undefended b7 pawn.',
+        },
+        moves: ['d4', 'd5', 'Bf4', 'Bf5', 'c4', 'e6', 'Nc3', 'Nf6', 'e3', 'c6', 'Qb3', 'Qb6', 'c5', 'Qxb3', 'axb3'],
+      },
+    ],
+  },
+
+  // ================= 9. STAFFORD GAMBIT & PETROFF (BLACK — 6 BRANCHES) =================
+  {
+    id: 'stafford-petroff',
+    side: 'b',
+    ecoRange: 'C42–C43',
+    name: { ru: 'Гамбит Стаффорда и Русская партия', en: 'Stafford Gambit & Petroff' },
+    summary: {
+      ru: 'Два лица 2...Nf6: смертельный ловушечный Гамбит Стаффорда (3...Nc6!) и железобетонная Русская партия.',
+      en: 'Two faces of 2...Nf6: the ultra-trappy Stafford Gambit (3...Nc6!) and the rock-solid Petroff Defense.',
+    },
+    branches: [
+      {
+        id: 'stafford-main-d3',
+        eco: 'C42',
+        name: { ru: 'Гамбит Стаффорда против 5. d3', en: 'Stafford Gambit vs 5. d3' },
+        idea: {
+          ru: 'Развиваем слона c5, прыгаем Ng4 и наносим сокрушительные удары по слабому пункту f2!',
+          en: 'Unleash ...Bc5 and ...Ng4, piling relentless tactical threats onto White’s weak f2 square!',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'Be2', 'h5', 'O-O', 'Ng4'],
+      },
+      {
+        id: 'stafford-vs-nc3',
+        eco: 'C42',
+        name: { ru: 'Гамбит Стаффорда против 5. Nc3', en: 'Stafford Gambit vs 5. Nc3' },
+        idea: {
+          ru: 'Острейшая атака с ...Bc5, ...Ng4 и ...Qh4 — белые на волоске от мата на f2 и h2!',
+          en: 'Launch a blistering ...Bc5, ...Ng4, and ...Qh4 attack targeting f2 and h2!',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'Nc3', 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4'],
+      },
+      {
+        id: 'stafford-vs-e5',
+        eco: 'C42',
+        name: { ru: 'Гамбит Стаффорда против 5. e5', en: 'Stafford Gambit vs 5. e5' },
+        idea: {
+          ru: 'Конь врывается на e4, а слон c5 нацелен на f2 — огромная компенсация и куча тактики!',
+          en: 'Leap into e4 with the Knight while ...Bc5 eyes f2 for massive tactical compensation!',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e5', 'Ne4', 'd4', 'Qh4', 'Be3', 'Bf5'],
+      },
+      {
+        id: 'petroff-classic',
+        eco: 'C42',
+        name: { ru: 'Русская партия: классическая (3...d6)', en: 'Petroff Defense: Classical (3...d6)' },
+        idea: {
+          ru: 'Точный порядок ходов: сначала 3...d6, затем 4...Nxe4 — полностью уравниваем и перехватываем центр.',
+          en: 'Kick the Knight with 3...d6 before taking on e4, achieving effortless equality and active play.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nf3', 'Nxe4', 'd4', 'd5', 'Bd3', 'Nc6', 'O-O', 'Be7'],
+      },
+      {
+        id: 'petroff-cochrane',
+        eco: 'C42',
+        name: { ru: 'Против гамбита Кохрена (4. Nxf7)', en: 'Vs Cochrane Gambit (4. Nxf7)' },
+        idea: {
+          ru: 'Хладнокровно забираем коня, возвращаем короля в безопасность на g8 и реализуем лишнюю фигуру.',
+          en: 'Accept the piece coolly, tuck the King safely away, and convert the extra piece.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7', 'd4', 'c5', 'Nc3', 'cxd4', 'Qxd4', 'Nc6'],
+      },
+      {
+        id: 'petroff-steinitz-d4',
+        eco: 'C43',
+        name: { ru: 'Против атаки Стейница (3. d4)', en: 'Vs Steinitz Attack (3. d4)' },
+        idea: {
+          ru: 'Забираем на e4, укрепляем центр ходом ...d5 и быстро развиваем слонов.',
+          en: 'Capture Nxe4, anchor the Knight with ...d5, and develop rapidly.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nf6', 'd4', 'Nxe4', 'Bd3', 'd5', 'Nxe5', 'Nd7', 'Nxd7', 'Bxd7', 'O-O', 'Bd6'],
+      },
+    ],
+  },
+
+  // ================= 10. CARO-KANN DEFENSE (BLACK — 6 BRANCHES) =================
+  {
+    id: 'caro-kann',
+    side: 'b',
+    ecoRange: 'B10–B19',
+    name: { ru: 'Защита Каро–Канн', en: 'Caro-Kann Defense' },
+    summary: {
+      ru: 'Сверхпрочный дебют без «плохого слона»: белопольный слон выходит на f5/g4, а структура готова к эндшпилю.',
+      en: 'Ultra-solid defense without a bad Bishop: activate the light-squared Bishop early and thrive in endgames.',
+    },
+    branches: [
+      {
+        id: 'caro-advance',
+        eco: 'B12',
+        name: { ru: 'Закрытый вариант (3. e5 Bf5)', en: 'Advance Variation (3. e5 Bf5)' },
+        idea: {
+          ru: 'Выводим слона на f5 до ...e6, затем подрываем центр ходом ...c5 и атакуем пешку d4.',
+          en: 'Develop ...Bf5 before ...e6, then undermine White’s center with ...c5.',
+        },
+        moves: ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6', 'Be2', 'c5', 'Be3', 'Qb6', 'Nc3', 'Nc6'],
+      },
+      {
+        id: 'caro-classical',
+        eco: 'B18',
+        name: { ru: 'Классический вариант (4...Bf5)', en: 'Classical Variation (4...Bf5)' },
+        idea: {
+          ru: 'Активный слон f5, надёжное развитие ...Nd7, ...Ngf6, ...e6 и прочная пешечная структура.',
+          en: 'Place the Bishop actively on f5, follow with ...Nd7, ...Ngf6, and enjoy a rock-solid position.',
+        },
+        moves: ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Bf5', 'Ng3', 'Bg6', 'h4', 'h6', 'Nf3', 'Nd7'],
+      },
+      {
+        id: 'caro-tartakower',
+        eco: 'B15',
+        name: { ru: 'Вариант Тартаковера (4...Nf6 5. Nxf6+ exf6)', en: 'Tartakower Variation (5...exf6)' },
+        idea: {
+          ru: 'Динамичный выбор чемпионов: открываем линии для слонов, быстро рокируемся и атакуем в центре.',
+          en: 'Dynamic championship choice: open lines for both Bishops and castle rapidly.',
+        },
+        moves: ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Nf6', 'Nxf6+', 'exf6', 'c3', 'Bd6', 'Bd3', 'O-O'],
+      },
+      {
+        id: 'caro-exchange',
+        eco: 'B13',
+        name: { ru: 'Разменный вариант (3. exd5 cxd5)', en: 'Exchange Variation (3. exd5)' },
+        idea: {
+          ru: 'Атака пешечного меньшинства на ферзевом фланге и активная игра по полуоткрытой линии c.',
+          en: 'Generate queenside counterplay along the half-open c-file with active minor pieces.',
+        },
+        moves: ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'Bd3', 'Nc6', 'c3', 'Nf6', 'Bf4', 'Bg4', 'Qb3', 'Qd7'],
+      },
+      {
+        id: 'caro-panov',
+        eco: 'B14',
+        name: { ru: 'Против Атаки Панова (4. c4)', en: 'Vs Panov Attack (4. c4)' },
+        idea: {
+          ru: 'Останавливаем изолированную пешку d4, блокируем поле d5 и забираем инициативу в миттельшпиле.',
+          en: 'Blockade White’s isolated d4 pawn on d5 and target it in the middlegame.',
+        },
+        moves: ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'c4', 'Nf6', 'Nc3', 'e6', 'Nf3', 'Bb4', 'cxd5', 'Nxd5'],
+      },
+      {
+        id: 'caro-two-knights',
+        eco: 'B11',
+        name: { ru: 'Против Атаки двух коней (2. Nc3 d5 3. Nf3)', en: 'Vs Two Knights Attack (3. Nf3)' },
+        idea: {
+          ru: 'Связываем коня f3 ходом ...Bg4, упрощаем центр и получаем комфортную игру.',
+          en: 'Pin the f3 Knight immediately with ...Bg4 and equalize comfortably.',
+        },
+        moves: ['e4', 'c6', 'Nc3', 'd5', 'Nf3', 'Bg4', 'h3', 'Bxf3', 'Qxf3', 'e6', 'd4', 'Nf6', 'Bd3', 'dxe4'],
+      },
+    ],
+  },
+
+  // ================= 11. KING'S INDIAN & BENKO GAMBIT (BLACK — 6 BRANCHES) =================
+  {
+    id: 'kid-benko',
+    side: 'b',
+    ecoRange: 'A57 / E60–E99',
+    name: { ru: 'Староиндийская и Волжский гамбит', en: "King's Indian & Benko Gambit" },
+    summary: {
+      ru: 'Агрессивный репертуар против 1. d4: матовая атака на короля в Староиндийской и позиционный Волжский гамбит (...b5!).',
+      en: 'Fierce counterattacking weapons vs 1. d4: King’s Indian kingside storms and the Benko Gambit (3...b5!).',
+    },
+    branches: [
+      {
+        id: 'kid-mar-del-plata',
+        eco: 'E97',
+        name: { ru: 'Староиндийская: Мар-дель-Плата (...f5)', en: 'KID Classical: Mar del Plata (...f5)' },
+        idea: {
+          ru: 'Белые атакуют на ферзевом, а мы обрушиваем пешечную лавину ...f5–...f4–...g5–...g4 прямо на короля!',
+          en: 'While White pushes on the queenside, unleash a devastating ...f5–...f4–...g5 mating storm!',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'Nf3', 'O-O', 'Be2', 'e5', 'O-O', 'Nc6', 'd5', 'Ne7'],
+      },
+      {
+        id: 'kid-samisch',
+        eco: 'E81',
+        name: { ru: 'Против системы Земиша (5. f3)', en: 'Vs Sämisch System (5. f3)' },
+        idea: {
+          ru: 'Подрываем жёсткий центр белых ходами ...c5 и ...a6–...b5, вскрывая игру на ферзевом фланге.',
+          en: 'Undermine White’s rigid Sämisch center with ...c5 and rapid queenside counterplay.',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'f3', 'O-O', 'Be3', 'c5', 'Nge2', 'Nc6', 'd5', 'Ne5'],
+      },
+      {
+        id: 'kid-four-pawns',
+        eco: 'E76',
+        name: { ru: 'Против Атаки четырёх пешек (5. f4)', en: 'Vs Four Pawns Attack (5. f4)' },
+        idea: {
+          ru: 'Белые перерастянули центр — немедленно взрываем его ходами ...c5 и ...e6!',
+          en: 'White overextended their center—shatter it immediately with ...c5 and ...e6!',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'g6', 'Nc3', 'Bg7', 'e4', 'd6', 'f4', 'O-O', 'Nf3', 'c5', 'd5', 'e6', 'Be2', 'exd5'],
+      },
+      {
+        id: 'kid-fianchetto',
+        eco: 'E62',
+        name: { ru: 'Против фианкетто (g3 + Bg2)', en: 'Vs Fianchetto System (g3 + Bg2)' },
+        idea: {
+          ru: 'Укрепляем центр ходами ...Nc6 и ...e5, готовя активную фигурную игру и контрвыпады.',
+          en: 'Counter the quiet Fianchetto with ...Nc6 and ...e5 for lively piece activity.',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'g6', 'Nf3', 'Bg7', 'g3', 'O-O', 'Bg2', 'd6', 'O-O', 'Nc6', 'Nc3', 'a6', 'h3', 'Rb8'],
+      },
+      {
+        id: 'benko-accepted',
+        eco: 'A58',
+        name: { ru: 'Волжский гамбит принятый (3...b5!)', en: 'Benko Gambit Accepted (3...b5!)' },
+        idea: {
+          ru: 'Жертвуем пешку навсегда ради вечного давления по открытым линиям a и b и мощнейшего слона g7!',
+          en: 'Sacrifice a pawn for permanent pressure down the open a- and b-files plus a monster g7 Bishop!',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'c5', 'd5', 'b5', 'cxb5', 'a6', 'bxa6', 'g6', 'Nc3', 'Bxa6', 'Nf3', 'd6', 'g3', 'Bg7'],
+      },
+      {
+        id: 'benko-declined',
+        eco: 'A57',
+        name: { ru: 'Волжский гамбит отказанный (4. Nf3)', en: 'Benko Gambit Declined (4. Nf3)' },
+        idea: {
+          ru: 'Если белые отказываются от пешки, забираем на c4, фианкеттируем слона и давим на центр d5.',
+          en: 'When White declines, seize queenside space and hammer the d5 pawn with ...Bg7 and ...d6.',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'c5', 'd5', 'b5', 'Nf3', 'g6', 'cxb5', 'a6', 'b6', 'd6', 'Nc3', 'Bg7', 'e4', 'O-O'],
+      },
+    ],
+  },
+
+  // ================= 12. SCANDINAVIAN, ENGLUND & BUDAPEST GAMBITS (BLACK — 6 BRANCHES) =================
+  {
+    id: 'scandinavian-gambits',
+    side: 'b',
+    ecoRange: 'B01 / A40 / A52',
+    name: { ru: 'Скандинавская, Энглунд и Будапешт', en: 'Scandinavian, Englund & Budapest' },
+    summary: {
+      ru: 'Острые и нестандартные гамбиты чёрных: Скандинавская защита, Исландский гамбит, дерзкий Энглунд и Будапешт!',
+      en: 'Sharp surprise weapons for Black: Scandinavian Defense, Icelandic Gambit, Englund, and Budapest Gambit!',
+    },
+    branches: [
+      {
+        id: 'scandi-qa5',
+        eco: 'B01',
+        name: { ru: 'Скандинавская: классика (3...Qa5)', en: 'Scandinavian Mainline (3...Qa5)' },
+        idea: {
+          ru: 'Сразу разрушаем центр e4, выводим слона на f5/g4 и строим крепчайшую структуру ...c6–...e6.',
+          en: 'Eliminate White’s e4 pawn on move 1, activate ...Bf5, and build a rock-solid ...c6–...e6 shell.',
+        },
+        moves: ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qa5', 'd4', 'Nf6', 'Nf3', 'Bf5', 'Bc4', 'e6', 'Bd2', 'c6'],
+      },
+      {
+        id: 'scandi-qd6',
+        eco: 'B01',
+        name: { ru: 'Скандинавская: современный 3...Qd6', en: 'Scandinavian Modern (3...Qd6)' },
+        idea: {
+          ru: 'Гибкий отход ферзя на d6 — готовим ...a6, ...Nf6, ...Bg4 и длинную рокировку с контратакой!',
+          en: 'Flexible 3...Qd6 prepares ...a6, ...Nf6, ...Bg4, and dynamic queenside castling.',
+        },
+        moves: ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qd6', 'd4', 'Nf6', 'Nf3', 'a6', 'g3', 'Bg4', 'Bg2', 'Nc6'],
+      },
+      {
+        id: 'scandi-icelandic',
+        eco: 'B01',
+        name: { ru: 'Исландский гамбит (2...Nf6 3. c4 e6!)', en: 'Icelandic Gambit (2...Nf6 3. c4 e6!)' },
+        idea: {
+          ru: 'Жертвуем пешку ради молниеносного развития слонов и атаки на незащищённого белого короля!',
+          en: 'Sacrifice a pawn for lightning development and fierce tactical pressure on White’s center!',
+        },
+        moves: ['e4', 'd5', 'exd5', 'Nf6', 'c4', 'e6', 'dxe6', 'Bxe6', 'd4', 'Bb4+', 'Nc3', 'Ne4', 'Bd2', 'Qxd4'],
+      },
+      {
+        id: 'scandi-portuguese',
+        eco: 'B01',
+        name: { ru: 'Португальский гамбит (2...Nf6 3. d4 Bg4)', en: 'Portuguese Gambit (3. d4 Bg4)' },
+        idea: {
+          ru: 'Отдаём пешку d5 ради связки ...Bg4, быстрой длинной рокировки и ураганной атаки!',
+          en: 'Gambit the d5 pawn for an immediate ...Bg4 pin, rapid ...O-O-O, and a fierce attack!',
+        },
+        moves: ['e4', 'd5', 'exd5', 'Nf6', 'd4', 'Bg4', 'f3', 'Bf5', 'c4', 'e6', 'dxe6', 'Nc6', 'exf7+', 'Kxf7'],
+      },
+      {
+        id: 'englund-gambit',
+        eco: 'A40',
+        name: { ru: 'Гамбит Энглунда (1. d4 e5?! 2. dxe5 Nc6)', en: 'Englund Gambit (1. d4 e5 2. dxe5 Nc6)' },
+        idea: {
+          ru: 'Знаменитый блиц-гамбит: атакуем пешку e5 с ...Qe7 и ...Qb4+, ловя белых на тактических ударах!',
+          en: 'Famous blitz gambit: attack e5 with ...Qe7 and ...Qb4+, setting deadly tactical traps!',
+        },
+        moves: ['d4', 'e5', 'dxe5', 'Nc6', 'Nf3', 'Qe7', 'Bf4', 'Qb4+', 'Bd2', 'Qxb2', 'Nc3', 'Bb4', 'Rb1', 'Qa3'],
+      },
+      {
+        id: 'budapest-gambit',
+        eco: 'A52',
+        name: { ru: 'Будапештский гамбит (1. d4 Nf6 2. c4 e5)', en: 'Budapest Gambit (2...e5!)' },
+        idea: {
+          ru: 'Немедленный контрудар по центру: конь прыгает на g4, слон выходит на c5, а пешку e5 легко отыграть!',
+          en: 'Immediate central counterstrike: leap ...Ng4 and ...Bc5 to regain e5 with surging activity!',
+        },
+        moves: ['d4', 'Nf6', 'c4', 'e5', 'dxe5', 'Ng4', 'Bf4', 'Nc6', 'Nf3', 'Bb4+', 'Nbd2', 'Qe7', 'a3', 'Ngxe5'],
+      },
+    ],
+  },
 ];

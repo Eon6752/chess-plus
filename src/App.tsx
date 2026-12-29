@@ -13,6 +13,7 @@ import { ModeRulesModal } from './components/ModeRulesModal';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
 import {
   OpeningExplorerPanel,
+  TrainerMode,
   TrainerSessionState,
 } from './components/OpeningExplorerPanel';
 import { PersonalizationHub } from './components/PersonalizationHub';
@@ -1619,8 +1620,9 @@ export const App: React.FC = () => {
       activeTab === 'openings' &&
       openingSubMode === 'trainer' &&
       trainerSession &&
-      trainerSession.showHintArrow &&
-      !trainerSession.completed
+      (trainerSession.mode === 'study' || trainerSession.showHintArrow) &&
+      !trainerSession.completed &&
+      parsePseudoFen(viewedFen).turn === trainerSession.side
     ) {
       const expectedSan = trainerSession.targetMoves[trainerSession.currentPly];
       if (expectedSan) {
@@ -2172,8 +2174,14 @@ export const App: React.FC = () => {
                       currentPly: nextPly,
                       attempts: prev.attempts + 1,
                       wrongMoveFlash: null,
-                      showHintArrow: false,
+                      showHintArrow: prev.mode === 'study',
                       completed: done,
+                      practiceStreak:
+                        done && prev.isRandomPractice
+                          ? prev.mistakes === 0
+                            ? prev.practiceStreak + 1
+                            : prev.practiceStreak
+                          : prev.practiceStreak,
                     }
                   : null
               );
@@ -2259,8 +2267,14 @@ export const App: React.FC = () => {
                   ...prev,
                   currentPly: nextPly,
                   wrongMoveFlash: null,
-                  showHintArrow: false,
+                  showHintArrow: prev.mode === 'study',
                   completed: done,
+                  practiceStreak:
+                    done && prev.isRandomPractice
+                      ? prev.mistakes === 0
+                        ? prev.practiceStreak + 1
+                        : prev.practiceStreak
+                      : prev.practiceStreak,
                 }
               : null
           );
@@ -2414,7 +2428,13 @@ export const App: React.FC = () => {
   }, [activeTab, learnSession, viewedFen, commitAnalysisMove, markLearnSolved]);
 
   const handleStartOpeningDrill = useCallback(
-    (family: OpeningFamily, branch: OpeningBranch) => {
+    (
+      family: OpeningFamily,
+      branch: OpeningBranch,
+      mode: TrainerMode = 'practice',
+      isRandomPractice = false,
+      carryStreak = 0
+    ) => {
       setActiveOnlineGame(null);
       setSelectedModeId('standard');
       setStartFen(STANDARD_START_FEN);
@@ -2430,18 +2450,71 @@ export const App: React.FC = () => {
       setTrainerSession({
         familyId: family.id,
         branchId: branch.id,
+        mode,
+        isRandomPractice,
+        practiceStreak: carryStreak,
         side: family.side,
         targetMoves: branch.moves,
         currentPly: 0,
         mistakes: 0,
         attempts: 0,
         wrongMoveFlash: null,
-        showHintArrow: false,
+        showHintArrow: mode === 'study',
         completed: false,
       });
     },
     []
   );
+
+  const handleStartRandomPractice = useCallback(
+    (family: OpeningFamily) => {
+      if (family.branches.length === 0) return;
+      const lastId = trainerSession?.familyId === family.id ? trainerSession.branchId : null;
+      const nextStreak =
+        trainerSession?.familyId === family.id && trainerSession.isRandomPractice
+          ? trainerSession.practiceStreak
+          : 0;
+      const candidates =
+        family.branches.length > 1
+          ? family.branches.filter((b) => b.id !== lastId)
+          : family.branches;
+      const unmastered = candidates.filter((b) => !masteredBranchIds.includes(b.id));
+      const pool = unmastered.length > 0 && Math.random() < 0.7 ? unmastered : candidates;
+      const chosen = pool[Math.floor(Math.random() * pool.length)] || family.branches[0];
+      handleStartOpeningDrill(family, chosen, 'practice', true, nextStreak);
+    },
+    [trainerSession, masteredBranchIds, handleStartOpeningDrill]
+  );
+
+  const handleStepStudyMove = useCallback(() => {
+    if (!trainerSession || trainerSession.completed) return;
+    const expectedSan = trainerSession.targetMoves[trainerSession.currentPly];
+    if (!expectedSan) return;
+    try {
+      const g = new Chess(viewedFen);
+      const m = g.move(expectedSan);
+      if (!m) return;
+      const ok = commitAnalysisMove(m.from, m.to, m.promotion as PieceRole | undefined);
+      if (ok) {
+        const nextPly = trainerSession.currentPly + 1;
+        const done = nextPly >= trainerSession.targetMoves.length;
+        if (done) markBranchMastered(trainerSession.branchId);
+        setTrainerSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentPly: nextPly,
+                wrongMoveFlash: null,
+                showHintArrow: prev.mode === 'study',
+                completed: done,
+              }
+            : null
+        );
+      }
+    } catch {
+      // ignore
+    }
+  }, [trainerSession, viewedFen, commitAnalysisMove, markBranchMastered]);
 
   const handleLoadBranchInExplorer = useCallback(
     (family: OpeningFamily, branch: OpeningBranch) => {
@@ -4074,6 +4147,8 @@ export const App: React.FC = () => {
               trainerSession={trainerSession}
               masteredBranchIds={masteredBranchIds}
               onStartDrill={handleStartOpeningDrill}
+              onStartRandomPractice={handleStartRandomPractice}
+              onStepStudyMove={handleStepStudyMove}
               onLoadBranchInExplorer={handleLoadBranchInExplorer}
               onRequestHint={() =>
                 setTrainerSession((prev) =>

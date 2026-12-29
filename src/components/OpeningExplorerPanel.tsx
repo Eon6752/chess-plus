@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Loader2,
   RotateCcw,
+  Shuffle,
   Swords,
 } from 'lucide-react';
 import {
@@ -27,9 +28,14 @@ import {
   formatGameCount,
 } from '../utils/openingExplorer';
 
+export type TrainerMode = 'study' | 'practice';
+
 export interface TrainerSessionState {
   familyId: string;
   branchId: string;
+  mode: TrainerMode;
+  isRandomPractice: boolean;
+  practiceStreak: number;
   side: PieceColor;
   targetMoves: string[];
   currentPly: number;
@@ -63,7 +69,9 @@ interface OpeningExplorerPanelProps {
   // Trainer state
   trainerSession: TrainerSessionState | null;
   masteredBranchIds: string[];
-  onStartDrill: (family: OpeningFamily, branch: OpeningBranch) => void;
+  onStartDrill: (family: OpeningFamily, branch: OpeningBranch, mode?: TrainerMode) => void;
+  onStartRandomPractice: (family: OpeningFamily) => void;
+  onStepStudyMove: () => void;
   onLoadBranchInExplorer: (family: OpeningFamily, branch: OpeningBranch) => void;
   onRequestHint: () => void;
   onRestartDrill: () => void;
@@ -94,6 +102,8 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
   trainerSession,
   masteredBranchIds,
   onStartDrill,
+  onStartRandomPractice,
+  onStepStudyMove,
   onLoadBranchInExplorer,
   onRequestHint,
   onRestartDrill,
@@ -576,9 +586,39 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
               <div className="flex flex-col gap-3 flex-1">
                 <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/70 dark:bg-white/[0.04] p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]">
-                      {activeTrainerBranch.eco}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(!trainerSession.isRandomPractice || trainerSession.completed) && (
+                        <span className="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]">
+                          {activeTrainerBranch.eco}
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          trainerSession.mode === 'study'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                        }`}
+                      >
+                        {trainerSession.mode === 'study'
+                          ? language === 'ru'
+                            ? 'Изучение • Стрелки'
+                            : 'Study • Guided'
+                          : trainerSession.isRandomPractice
+                          ? language === 'ru'
+                            ? 'Случайная практика'
+                            : 'Random Practice'
+                          : language === 'ru'
+                          ? 'Практика'
+                          : 'Practice'}
+                      </span>
+                      {trainerSession.isRandomPractice && trainerSession.practiceStreak > 0 && (
+                        <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                          {language === 'ru'
+                            ? `Серия: ${trainerSession.practiceStreak}`
+                            : `Streak: ${trainerSession.practiceStreak}`}
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={onExitDrill}
@@ -592,12 +632,48 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                       {activeTrainerFamily.name[language]}
                     </div>
                     <div className="text-xs font-semibold text-[#5B4FE0] dark:text-[#CBB7FF]">
-                      {activeTrainerBranch.name[language]}
+                      {trainerSession.isRandomPractice && !trainerSession.completed
+                        ? language === 'ru'
+                          ? 'Случайная ветка — распознайте вариант по ходам!'
+                          : 'Random branch — recognize the line from the moves!'
+                        : activeTrainerBranch.name[language]}
                     </div>
                   </div>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                    {activeTrainerBranch.idea[language]}
-                  </p>
+                  {(!trainerSession.isRandomPractice || trainerSession.completed) && (
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                      {activeTrainerBranch.idea[language]}
+                    </p>
+                  )}
+
+                  {/* Full Guided Combination Strip in Study Mode */}
+                  {trainerSession.mode === 'study' && (
+                    <div className="rounded-xl bg-white/80 dark:bg-black/30 border border-indigo-500/15 dark:border-white/[0.08] p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                        {language === 'ru' ? 'Схема ходов (зелёная стрелка на доске)' : 'Guided Line (follow green arrow)'}
+                      </div>
+                      <div className="flex flex-wrap gap-1 text-[11px] font-mono">
+                        {trainerSession.targetMoves.map((san, idx) => {
+                          const isPlayed = idx < trainerSession.currentPly;
+                          const isCurrent = idx === trainerSession.currentPly && !trainerSession.completed;
+                          return (
+                            <span
+                              key={`${san}-${idx}`}
+                              className={`px-1.5 py-0.5 rounded ${
+                                isCurrent
+                                  ? 'bg-emerald-500 text-white font-bold shadow-xs'
+                                  : isPlayed
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'text-zinc-500 dark:text-zinc-400'
+                              }`}
+                            >
+                              {idx % 2 === 0 ? `${idx / 2 + 1}.` : ''}
+                              {san}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Progress Bar */}
@@ -639,11 +715,29 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                         : `Mistakes: ${trainerSession.mistakes}. Play out this position vs a bot or move to the next branch.`}
                     </p>
                     <div className="grid grid-cols-1 gap-2">
-                      {nextBranchInFamily && (
+                      {trainerSession.isRandomPractice ? (
+                        <button
+                          type="button"
+                          onClick={() => onStartRandomPractice(activeTrainerFamily)}
+                          className="btn-editorial-primary w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold"
+                        >
+                          <Shuffle className="w-3.5 h-3.5" />
+                          <span>
+                            {language === 'ru'
+                              ? 'Следующая случайная ветка'
+                              : 'Next Random Branch'}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : nextBranchInFamily ? (
                         <button
                           type="button"
                           onClick={() =>
-                            onStartDrill(activeTrainerFamily, nextBranchInFamily)
+                            onStartDrill(
+                              activeTrainerFamily,
+                              nextBranchInFamily,
+                              trainerSession.mode
+                            )
                           }
                           className="btn-editorial-primary w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold"
                         >
@@ -651,6 +745,20 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                             {language === 'ru' ? 'Следующая ветка' : 'Next Branch'}
                           </span>
                           <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : null}
+                      {trainerSession.mode === 'study' && (
+                        <button
+                          type="button"
+                          onClick={() => onStartRandomPractice(activeTrainerFamily)}
+                          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF] border border-[#5B4FE0]/30 dark:border-[#CBB7FF]/30 hover:bg-[#5B4FE0]/25 transition"
+                        >
+                          <Shuffle className="w-3.5 h-3.5" />
+                          <span>
+                            {language === 'ru'
+                              ? 'Проверить себя: Случайная практика'
+                              : 'Test Yourself: Random Practice'}
+                          </span>
                         </button>
                       )}
                       <div className="grid grid-cols-2 gap-2">
@@ -689,17 +797,28 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   </div>
                 )}
 
-                {/* Hint + Restart Controls */}
+                {/* Hint / Step + Restart Controls */}
                 {!trainerSession.completed && (
                   <div className="grid grid-cols-2 gap-2 mt-auto pt-2">
-                    <button
-                      type="button"
-                      onClick={onRequestHint}
-                      className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition"
-                    >
-                      <Lightbulb className="w-3.5 h-3.5" />
-                      <span>{language === 'ru' ? 'Подсказка' : 'Show Hint'}</span>
-                    </button>
+                    {trainerSession.mode === 'study' ? (
+                      <button
+                        type="button"
+                        onClick={onStepStudyMove}
+                        className="btn-editorial-primary flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition"
+                      >
+                        <span>{language === 'ru' ? 'Показать ход' : 'Play Step'}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onRequestHint}
+                        className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition"
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        <span>{language === 'ru' ? 'Подсказка' : 'Show Hint'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={onRestartDrill}
@@ -782,6 +901,36 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                       {selectedFamily.summary[language]}
                     </p>
 
+                    {/* 2 Primary Trainer Modes: 1) Study (Guided Arrows) & 2) Random Branch Practice */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const firstUnmastered =
+                            selectedFamily.branches.find(
+                              (b) => !masteredBranchIds.includes(b.id)
+                            ) || selectedFamily.branches[0];
+                          if (firstUnmastered) {
+                            onStartDrill(selectedFamily, firstUnmastered, 'study');
+                          }
+                        }}
+                        className="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 transition"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        <span>{language === 'ru' ? 'Изучение' : 'Study Mode'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onStartRandomPractice(selectedFamily)}
+                        className="btn-editorial-primary flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold transition"
+                      >
+                        <Shuffle className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {language === 'ru' ? 'Случайная практика' : 'Random Practice'}
+                        </span>
+                      </button>
+                    </div>
+
                     {selectedFamily.branches.map((branch) => {
                       const mastered = masteredBranchIds.includes(branch.id);
                       return (
@@ -820,28 +969,32 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                               .join(' ')}
                           </div>
 
-                          <div className="grid grid-cols-2 gap-2 pt-1">
+                          <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 pt-1">
                             <button
                               type="button"
-                              onClick={() => onStartDrill(selectedFamily, branch)}
-                              className="btn-editorial-primary flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition"
+                              onClick={() => onStartDrill(selectedFamily, branch, 'study')}
+                              className="flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 transition"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>{language === 'ru' ? 'Изучить' : 'Study'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onStartDrill(selectedFamily, branch, 'practice')}
+                              className="btn-editorial-primary flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-semibold transition"
                             >
                               <GraduationCap className="w-3.5 h-3.5" />
-                              <span>
-                                {language === 'ru' ? 'Тренировать' : 'Drill'}
-                              </span>
+                              <span>{language === 'ru' ? 'Практика' : 'Practice'}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() =>
                                 onLoadBranchInExplorer(selectedFamily, branch)
                               }
-                              className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-white/[0.1] hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition"
+                              title={language === 'ru' ? 'Открыть в базе партий' : 'Open in Database'}
+                              className="flex items-center justify-center px-2.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-white/[0.1] hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition"
                             >
-                              <BookOpen className="w-3.5 h-3.5" />
-                              <span>
-                                {language === 'ru' ? 'В базе' : 'Explore'}
-                              </span>
+                              <BarChart3 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
