@@ -24,6 +24,7 @@ export type WorkspaceTab =
   | 'online'
   | 'play'
   | 'analysis'
+  | 'openings'
   | 'editor'
   | 'bots'
   | 'modes'

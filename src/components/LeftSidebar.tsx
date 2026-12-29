@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   Bot,
   ChevronRight,
   Coins,
@@ -72,6 +73,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     activeTab === 'modes' ||
     activeTab === 'online' ||
     activeTab === 'analysis' ||
+    activeTab === 'openings' ||
     activeTab === 'editor';
 
   const playSubItems: {
@@ -113,6 +115,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       label: t.nav.analysis,
       desc: language === 'ru' ? 'Теория и лучшие ходы' : 'Theory & best lines',
       icon: <BarChart3 className="w-4 h-4" />,
+    },
+    {
+      key: 'openings',
+      id: 'openings',
+      label: language === 'ru' ? 'База и дебюты' : 'Opening Explorer',
+      desc: language === 'ru' ? 'База партий и тренажёр веток' : 'Database & branch trainer',
+      icon: <BookOpen className="w-4 h-4" />,
     },
     {
       key: 'editor',

@@ -10,6 +10,10 @@ import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
 import { ModeRulesModal } from './components/ModeRulesModal';
 import { IncomingChallengeToast, OnlineLobby } from './components/OnlineLobby';
+import {
+  OpeningExplorerPanel,
+  TrainerSessionState,
+} from './components/OpeningExplorerPanel';
 import { PersonalizationHub } from './components/PersonalizationHub';
 import { RightPanel } from './components/RightPanel';
 import {
@@ -19,6 +23,7 @@ import {
   isPremiumAvatar,
 } from './constants/avatars';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
+import { OpeningBranch, OpeningFamily } from './constants/openings';
 import {
   BOARD_THEMES,
   boardThemeToItemId,
@@ -58,6 +63,11 @@ import {
   STANDARD_START_FEN,
 } from './utils/fenEditor';
 import { soundEngine } from './utils/sound';
+import {
+  ExplorerPositionData,
+  ExplorerSource,
+  fetchOpeningExplorer,
+} from './utils/openingExplorer';
 import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
 import {
   acceptChallengeAndCreateGame,
@@ -401,6 +411,20 @@ export const App: React.FC = () => {
   const [local2PShowEval, setLocal2PShowEval] = useState<boolean>(false);
   const [queuedPremove, setQueuedPremove] = useState<{ from: string; to: string } | null>(null);
   const [selectedDropPiece, setSelectedDropPiece] = useState<DroppableRole | null>(null);
+  const [openingSubMode, setOpeningSubMode] = useState<'explorer' | 'trainer'>('explorer');
+  const [explorerSource, setExplorerSource] = useState<ExplorerSource>('masters');
+  const [explorerData, setExplorerData] = useState<ExplorerPositionData | null>(null);
+  const [explorerLoading, setExplorerLoading] = useState<boolean>(false);
+  const [trainerSession, setTrainerSession] = useState<TrainerSessionState | null>(null);
+  const [masteredBranchIds, setMasteredBranchIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('chessplus_mastered_openings');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
 
   // ================= AUTH & ONLINE MULTIPLAYER STATE =================
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -1172,7 +1196,14 @@ export const App: React.FC = () => {
         !finished &&
         isAtLatestPly &&
         (!mustMatchPlayerColor || viewedGame.turn() === playerColor)) ||
-      (activeTab === 'analysis' && !isOnlineMatch && !viewedGame.isGameOver());
+      (activeTab === 'analysis' && !isOnlineMatch && !viewedGame.isGameOver()) ||
+      (activeTab === 'openings' &&
+        !isOnlineMatch &&
+        !viewedGame.isGameOver() &&
+        (openingSubMode === 'explorer' ||
+          (trainerSession !== null &&
+            !trainerSession.completed &&
+            viewedGame.turn() === trainerSession.side)));
 
     if (allowMakingMove) {
       const moves = viewedGame.moves({ verbose: true });
@@ -1497,6 +1528,26 @@ export const App: React.FC = () => {
 
   const displayedArrows = useMemo(() => {
     if (
+      activeTab === 'openings' &&
+      openingSubMode === 'trainer' &&
+      trainerSession &&
+      trainerSession.showHintArrow &&
+      !trainerSession.completed
+    ) {
+      const expectedSan = trainerSession.targetMoves[trainerSession.currentPly];
+      if (expectedSan) {
+        try {
+          const g = new Chess(viewedFen);
+          const m = g.move(expectedSan);
+          if (m) {
+            return [{ from: m.from, to: m.to, color: 'engine' as const }, ...userArrows];
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (
       activeTab === 'analysis' &&
       !isAnalyzing &&
       showBestMoveArrow &&
@@ -1511,7 +1562,16 @@ export const App: React.FC = () => {
       return [engineArrow, ...userArrows];
     }
     return userArrows;
-  }, [activeTab, isAnalyzing, showBestMoveArrow, instantCachedEval, userArrows]);
+  }, [
+    activeTab,
+    openingSubMode,
+    trainerSession,
+    viewedFen,
+    isAnalyzing,
+    showBestMoveArrow,
+    instantCachedEval,
+    userArrows,
+  ]);
 
   // Unified Commit Move Helper (works for Fog of War AND Standard/KOTH/3-Check/960, Local & Online!)
   const commitExecutedMove = useCallback(
@@ -1877,9 +1937,70 @@ export const App: React.FC = () => {
     [isOnlineMatch, viewedFen, serializedMoves, fensByPly, activePly, playSoundForEvent]
   );
 
+  const markBranchMastered = useCallback((branchId: string) => {
+    setMasteredBranchIds((prev) => {
+      if (prev.includes(branchId)) return prev;
+      const next = [...prev, branchId];
+      try {
+        localStorage.setItem('chessplus_mastered_openings', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
   const handlePlayMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (activeTab === 'analysis') {
+        return commitAnalysisMove(from, to, promotion);
+      }
+      if (activeTab === 'openings') {
+        if (openingSubMode === 'trainer' && trainerSession) {
+          if (trainerSession.completed) return false;
+          const expectedSan = trainerSession.targetMoves[trainerSession.currentPly];
+          if (!expectedSan) return false;
+          try {
+            const g = new Chess(viewedFen);
+            const attempt = g.move({ from, to, promotion: promotion || 'q' });
+            if (!attempt) return false;
+            if (attempt.san !== expectedSan) {
+              soundEngine.play('illegal');
+              setTrainerSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      mistakes: prev.mistakes + 1,
+                      attempts: prev.attempts + 1,
+                      wrongMoveFlash: attempt.san,
+                    }
+                  : null
+              );
+              return false;
+            }
+            const ok = commitAnalysisMove(from, to, promotion);
+            if (ok) {
+              const nextPly = trainerSession.currentPly + 1;
+              const done = nextPly >= trainerSession.targetMoves.length;
+              if (done) markBranchMastered(trainerSession.branchId);
+              setTrainerSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      currentPly: nextPly,
+                      attempts: prev.attempts + 1,
+                      wrongMoveFlash: null,
+                      showHintArrow: false,
+                      completed: done,
+                    }
+                  : null
+              );
+            }
+            return ok;
+          } catch {
+            return false;
+          }
+        }
         return commitAnalysisMove(from, to, promotion);
       }
       if (!isAtLatestPly || isGameFinished) return false;
@@ -1889,7 +2010,11 @@ export const App: React.FC = () => {
     },
     [
       activeTab,
+      openingSubMode,
+      trainerSession,
+      viewedFen,
       commitAnalysisMove,
+      markBranchMastered,
       isAtLatestPly,
       isGameFinished,
       latestFen,
@@ -1897,6 +2022,140 @@ export const App: React.FC = () => {
       playerColor,
       commitExecutedMove,
     ]
+  );
+
+  // Live Lichess Opening Explorer fetch whenever in Database mode
+  useEffect(() => {
+    if (activeTab !== 'openings' || openingSubMode !== 'explorer') return;
+    const controller = new AbortController();
+    setExplorerLoading(true);
+    fetchOpeningExplorer(viewedFen, explorerSource, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setExplorerData(data);
+          setExplorerLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setExplorerLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab, openingSubMode, viewedFen, explorerSource]);
+
+  // Opening Trainer: automatically play opponent's book replies
+  useEffect(() => {
+    if (
+      activeTab !== 'openings' ||
+      openingSubMode !== 'trainer' ||
+      !trainerSession ||
+      trainerSession.completed
+    ) {
+      return;
+    }
+    const turnNow = parsePseudoFen(viewedFen).turn;
+    if (turnNow === trainerSession.side) return;
+    const nextSan = trainerSession.targetMoves[trainerSession.currentPly];
+    if (!nextSan) return;
+
+    const timer = window.setTimeout(() => {
+      try {
+        const g = new Chess(viewedFen);
+        const m = g.move(nextSan);
+        if (!m) return;
+        const ok = commitAnalysisMove(m.from, m.to, m.promotion as PieceRole | undefined);
+        if (ok) {
+          const nextPly = trainerSession.currentPly + 1;
+          const done = nextPly >= trainerSession.targetMoves.length;
+          if (done) markBranchMastered(trainerSession.branchId);
+          setTrainerSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  currentPly: nextPly,
+                  wrongMoveFlash: null,
+                  showHintArrow: false,
+                  completed: done,
+                }
+              : null
+          );
+        }
+      } catch {
+        // ignore invalid book move
+      }
+    }, 380);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTab,
+    openingSubMode,
+    trainerSession,
+    viewedFen,
+    commitAnalysisMove,
+    markBranchMastered,
+  ]);
+
+  const handleStartOpeningDrill = useCallback(
+    (family: OpeningFamily, branch: OpeningBranch) => {
+      setActiveOnlineGame(null);
+      setSelectedModeId('standard');
+      setStartFen(STANDARD_START_FEN);
+      setIsCustomStartPosition(false);
+      setSerializedMoves([]);
+      setFensByPly([STANDARD_START_FEN]);
+      setActivePly(0);
+      setResignedSide(null);
+      setOrientation(family.side);
+      setUserArrows([]);
+      setHighlights([]);
+      setOpeningSubMode('trainer');
+      setTrainerSession({
+        familyId: family.id,
+        branchId: branch.id,
+        side: family.side,
+        targetMoves: branch.moves,
+        currentPly: 0,
+        mistakes: 0,
+        attempts: 0,
+        wrongMoveFlash: null,
+        showHintArrow: false,
+        completed: false,
+      });
+    },
+    []
+  );
+
+  const handleLoadBranchInExplorer = useCallback(
+    (family: OpeningFamily, branch: OpeningBranch) => {
+      const g = new Chess(STANDARD_START_FEN);
+      const loadedMoves: SerializedMove[] = [];
+      const loadedFens: string[] = [STANDARD_START_FEN];
+      for (const san of branch.moves) {
+        const m = g.move(san);
+        if (!m) break;
+        loadedMoves.push({
+          from: m.from,
+          to: m.to,
+          promotion: m.promotion,
+          san: m.san,
+          captured: m.captured,
+          flags: m.flags,
+        });
+        loadedFens.push(g.fen());
+      }
+      setActiveOnlineGame(null);
+      setSelectedModeId('standard');
+      setStartFen(STANDARD_START_FEN);
+      setIsCustomStartPosition(false);
+      setSerializedMoves(loadedMoves);
+      setFensByPly(loadedFens);
+      setActivePly(loadedMoves.length);
+      setOrientation(family.side);
+      setTrainerSession(null);
+      setOpeningSubMode('explorer');
+    },
+    []
   );
 
   // Award Chessiks when the player defeats a bot in a fair (non-editor) match
@@ -3310,8 +3569,74 @@ export const App: React.FC = () => {
             </div>
           </main>
 
-          {/* Desktop Right Panel */}
-          <RightPanel
+          {/* Desktop Right Panel / Opening Explorer & Trainer */}
+          {activeTab === 'openings' ? (
+            <OpeningExplorerPanel
+              language={language}
+              subMode={openingSubMode}
+              onChangeSubMode={(mode) => {
+                setOpeningSubMode(mode);
+                if (mode === 'explorer') setTrainerSession(null);
+              }}
+              explorerSource={explorerSource}
+              onChangeExplorerSource={setExplorerSource}
+              explorerData={explorerData}
+              explorerLoading={explorerLoading}
+              moveHistory={displayedMoveHistory}
+              activePly={activePly}
+              onStepToPly={setActivePly}
+              onResetLine={() => {
+                setStartFen(STANDARD_START_FEN);
+                setSerializedMoves([]);
+                setFensByPly([STANDARD_START_FEN]);
+                setActivePly(0);
+              }}
+              onPlayExplorerMove={(from, to, promotion) =>
+                commitAnalysisMove(from, to, promotion)
+              }
+              trainerSession={trainerSession}
+              masteredBranchIds={masteredBranchIds}
+              onStartDrill={handleStartOpeningDrill}
+              onLoadBranchInExplorer={handleLoadBranchInExplorer}
+              onRequestHint={() =>
+                setTrainerSession((prev) =>
+                  prev ? { ...prev, showHintArrow: true } : null
+                )
+              }
+              onRestartDrill={() => {
+                if (!trainerSession) return;
+                setStartFen(STANDARD_START_FEN);
+                setSerializedMoves([]);
+                setFensByPly([STANDARD_START_FEN]);
+                setActivePly(0);
+                setTrainerSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        currentPly: 0,
+                        mistakes: 0,
+                        attempts: 0,
+                        wrongMoveFlash: null,
+                        showHintArrow: false,
+                        completed: false,
+                      }
+                    : null
+                );
+              }}
+              onExitDrill={() => setTrainerSession(null)}
+              onAnalyzeCurrentLine={() => {
+                setAnalysisMode('live');
+                setShowEvalBar(true);
+                setActiveTab('analysis');
+              }}
+              onPlayCurrentFromBot={() => {
+                const chosenSide = trainerSession?.side || orientation;
+                startFreshLocalGame(viewedFen, chosenSide, true, 'standard');
+                setActiveTab('play');
+              }}
+            />
+          ) : (
+            <RightPanel
             activeTab={activeTab}
             onSelectTab={(tab) => {
               if (tab === 'bots' && isOnlineMatch && isGameFinished) {
@@ -3403,6 +3728,7 @@ export const App: React.FC = () => {
             onToggleLocal2PShowEval={() => setLocal2PShowEval((v) => !v)}
             onStartConstructedMatch={handleStartConstructedMatch}
           />
+          )}
         </div>
       )}
 

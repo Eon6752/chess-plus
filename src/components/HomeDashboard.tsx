@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Bot,
   Globe,
   HelpCircle,
@@ -155,15 +156,26 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <ArrowRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </button>
 
-              {/* Compact Row: Analysis + Editor */}
-              <div className="grid grid-cols-2 gap-2.5">
+              {/* Compact Row: Opening DB + Analysis + Editor */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('openings')}
+                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                >
+                  <BookOpen className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+                  <span className="text-xs font-semibold truncate">
+                    {language === 'ru' ? 'Дебюты' : 'Openings'}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onNavigate('analysis')}
-                  className="studio-card flex items-center gap-2.5 px-4 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
                 >
                   <BarChart3 className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold truncate">
+                  <span className="text-xs font-semibold truncate">
                     {t.nav.analysis}
                   </span>
                 </button>
@@ -171,10 +183,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('editor')}
-                  className="studio-card flex items-center gap-2.5 px-4 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
                 >
                   <SlidersHorizontal className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold truncate">
+                  <span className="text-xs font-semibold truncate">
                     {t.nav.editor}
                   </span>
                 </button>
