@@ -17,6 +17,7 @@ import {
   Flag,
   Flame,
   Globe,
+  GraduationCap,
   Hand,
   HelpCircle,
   Layers,
@@ -48,6 +49,7 @@ import {
 } from '../types/chess';
 import { CLASSIFICATION_META, formatEvalScore } from '../utils/analysisEngine';
 import { CastlingRights } from '../utils/fenEditor';
+import { CoachFeedback } from '../utils/coachEngine';
 import { PieceSvg } from './ChessPieces';
 
 interface RightPanelProps {
@@ -117,6 +119,11 @@ interface RightPanelProps {
   onToggleAutoFlipLocal2P: () => void;
   local2PShowEval: boolean;
   onToggleLocal2PShowEval: () => void;
+  coachEnabled: boolean;
+  onToggleCoach: () => void;
+  coachFeedback: CoachFeedback | null;
+  coachThinking: boolean;
+  onShowCoachArrow: () => void;
   onStartConstructedMatch: (
     botId: string,
     modeId: GameModeId,
@@ -210,6 +217,11 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onToggleAutoFlipLocal2P,
   local2PShowEval,
   onToggleLocal2PShowEval,
+  coachEnabled,
+  onToggleCoach,
+  coachFeedback,
+  coachThinking,
+  onShowCoachArrow,
   onStartConstructedMatch,
 }) => {
   const aiBots = BOT_PROFILES.filter((b) => b.styleTag !== 'human');
@@ -432,6 +444,23 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 )}
 
                 {selectedBot.styleTag !== 'human' && (
+                  <div className="mt-2.5 pt-2.5 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={onToggleCoach}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                        coachEnabled
+                          ? 'bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]'
+                          : 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      <span>{language === 'ru' ? 'Тренер' : 'Coach'}</span>
+                    </button>
+                  </div>
+                )}
+
+                {selectedBot.styleTag !== 'human' && (
                   <div className="mt-2.5 pt-2.5 border-t border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-2">
                     <span className="text-xs text-zinc-500 dark:text-zinc-400">
                       {t.controls.playAs}:
@@ -467,6 +496,86 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </>
             )}
           </div>
+
+          {/* Coach Live Commentary Card (when Coach Mode is enabled) */}
+          {!isOnlineMatch && coachEnabled && (
+            <div className="rounded-xl border border-[#5B4FE0]/25 dark:border-[#CBB7FF]/25 bg-[#EFEDFC]/60 dark:bg-white/[0.04] p-3 space-y-1.5 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#5B4FE0] dark:text-[#CBB7FF]">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>{language === 'ru' ? 'Тренер' : 'Coach'}</span>
+                </span>
+                {coachThinking ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B4FE0] dark:text-[#CBB7FF]" />
+                ) : coachFeedback ? (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      coachFeedback.verdict === 'best'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : coachFeedback.verdict === 'good'
+                        ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                        : coachFeedback.verdict === 'inaccuracy'
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                        : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {coachFeedback.verdict === 'best'
+                      ? language === 'ru'
+                        ? '★ Лучший'
+                        : '★ Best'
+                      : coachFeedback.verdict === 'good'
+                      ? language === 'ru'
+                        ? '✓ Хороший'
+                        : '✓ Good'
+                      : coachFeedback.verdict === 'inaccuracy'
+                      ? language === 'ru'
+                        ? '?! Неточность'
+                        : '?! Inaccuracy'
+                      : coachFeedback.verdict === 'mistake'
+                      ? language === 'ru'
+                        ? '? Ошибка'
+                        : '? Mistake'
+                      : language === 'ru'
+                      ? '?? Зевок'
+                      : '?? Blunder'}
+                  </span>
+                ) : null}
+              </div>
+
+              {coachFeedback ? (
+                <>
+                  <p className="text-xs text-zinc-800 dark:text-zinc-200 leading-snug">
+                    {coachFeedback.comment[language]}
+                  </p>
+                  <p className="text-[11px] text-zinc-600 dark:text-zinc-400 leading-snug">
+                    {coachFeedback.plan[language]}
+                  </p>
+                  {coachFeedback.bestMoveSan &&
+                    coachFeedback.bestMoveSan !== coachFeedback.playedSan &&
+                    coachFeedback.verdict !== 'best' && (
+                      <button
+                        type="button"
+                        onClick={onShowCoachArrow}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline pt-0.5"
+                      >
+                        <Navigation className="w-3 h-3" />
+                        <span>
+                          {language === 'ru'
+                            ? `Показать ${coachFeedback.bestMoveSan} на доске`
+                            : `Show ${coachFeedback.bestMoveSan} on board`}
+                        </span>
+                      </button>
+                    )}
+                </>
+              ) : (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {language === 'ru'
+                    ? 'Сделайте ход — тренер оценит его и подскажет дальнейший план игры.'
+                    : 'Make a move — the Coach will evaluate it and explain the strategic plan.'}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Contained Move History */}
           <div className="flex-1 min-h-[160px] max-h-[240px] lg:max-h-none flex flex-col rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-950/50 overflow-hidden">
@@ -1568,6 +1677,36 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Coach Mode Toggle in Constructor */}
+            <button
+              type="button"
+              onClick={onToggleCoach}
+              className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18] transition text-left"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold">
+                    {language === 'ru' ? 'Игра с тренером' : 'Play with Coach'}
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                    {language === 'ru'
+                      ? 'Комментарии к каждому ходу и план игры'
+                      : 'Move-by-move feedback and strategic plans'}
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`w-10 h-6 rounded-full p-0.5 transition shrink-0 flex items-center ${
+                  coachEnabled
+                    ? 'bg-[#5B4FE0] dark:bg-[#CBB7FF] justify-end'
+                    : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white dark:bg-[#07070A] shadow-xs" />
+              </span>
+            </button>
 
             {/* Start Match CTA */}
             <div className="mt-auto pt-2">

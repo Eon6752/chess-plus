@@ -69,6 +69,7 @@ import {
   STANDARD_START_FEN,
 } from './utils/fenEditor';
 import { soundEngine } from './utils/sound';
+import { CoachFeedback, evaluateMoveWithCoach } from './utils/coachEngine';
 import {
   ExplorerPositionData,
   ExplorerSource,
@@ -433,6 +434,11 @@ export const App: React.FC = () => {
   });
   const [learnSubMode, setLearnSubMode] = useState<'puzzles' | 'lessons'>('puzzles');
   const [learnSession, setLearnSession] = useState<LearnSessionState | null>(null);
+  const [coachEnabled, setCoachEnabled] = useState<boolean>(false);
+  const [coachFeedback, setCoachFeedback] = useState<CoachFeedback | null>(null);
+  const [coachThinking, setCoachThinking] = useState<boolean>(false);
+  const [showCoachArrow, setShowCoachArrow] = useState<boolean>(false);
+  const coachReqIdRef = useRef<number>(0);
   const [solvedLearnIds, setSolvedLearnIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('chessplus_solved_learn');
@@ -1590,6 +1596,22 @@ export const App: React.FC = () => {
       }
     }
     if (
+      activeTab === 'play' &&
+      coachEnabled &&
+      showCoachArrow &&
+      coachFeedback?.bestMoveFrom &&
+      coachFeedback?.bestMoveTo
+    ) {
+      return [
+        {
+          from: coachFeedback.bestMoveFrom,
+          to: coachFeedback.bestMoveTo,
+          color: 'engine' as const,
+        },
+        ...userArrows,
+      ];
+    }
+    if (
       activeTab === 'analysis' &&
       !isAnalyzing &&
       showBestMoveArrow &&
@@ -1607,6 +1629,9 @@ export const App: React.FC = () => {
   }, [
     activeTab,
     learnSession,
+    coachEnabled,
+    showCoachArrow,
+    coachFeedback,
     openingSubMode,
     trainerSession,
     viewedFen,
@@ -2480,6 +2505,106 @@ export const App: React.FC = () => {
     setSelectedDropPiece(null);
   }, [activePly, effectiveModeId, activeTab]);
 
+  // Unified tab navigation: cleanly resets stale puzzle/match board positions when switching workspaces
+  const handleNavigateTab = useCallback(
+    (nextTab: WorkspaceTab) => {
+      if (nextTab === activeTab) return;
+
+      if (nextTab === 'openings') {
+        setStartFen(STANDARD_START_FEN);
+        setIsCustomStartPosition(false);
+        setSelectedModeId('standard');
+        setSerializedMoves([]);
+        setFensByPly([STANDARD_START_FEN]);
+        setActivePly(0);
+        setResignedSide(null);
+        setOrientation('w');
+        setUserArrows([]);
+        setHighlights([]);
+        setTrainerSession(null);
+        setOpeningSubMode('explorer');
+      } else if (
+        (nextTab === 'analysis' || nextTab === 'bots') &&
+        (activeTab === 'learn' || activeTab === 'openings')
+      ) {
+        setStartFen(STANDARD_START_FEN);
+        setIsCustomStartPosition(false);
+        setSelectedModeId('standard');
+        setSerializedMoves([]);
+        setFensByPly([STANDARD_START_FEN]);
+        setActivePly(0);
+        setResignedSide(null);
+        setOrientation('w');
+        setUserArrows([]);
+        setHighlights([]);
+      }
+
+      if (nextTab !== 'learn') {
+        setLearnSession(null);
+      }
+      setShowCoachArrow(false);
+      setActiveTab(nextTab);
+    },
+    [activeTab]
+  );
+
+  // Coach Mode: evaluate each player move with Stockfish + generate strategic plan commentary
+  useEffect(() => {
+    if (
+      !coachEnabled ||
+      activeTab !== 'play' ||
+      isOnlineMatch ||
+      effectiveModeId === 'fog-of-war' ||
+      serializedMoves.length === 0
+    ) {
+      if (serializedMoves.length === 0) {
+        setCoachFeedback(null);
+        setCoachThinking(false);
+      }
+      return;
+    }
+
+    const ply = serializedMoves.length;
+    const fenBefore = fensByPly[ply - 1];
+    const fenAfter = fensByPly[ply];
+    const lastMove = serializedMoves[ply - 1];
+    if (!fenBefore || !fenAfter || !lastMove) return;
+
+    const movingColor = parsePseudoFen(fenBefore).turn;
+    if (selectedBot.styleTag !== 'human' && movingColor !== playerColor) {
+      return;
+    }
+
+    const sf = sfReviewRef.current;
+    if (!sf) return;
+
+    const reqId = ++coachReqIdRef.current;
+    setCoachThinking(true);
+    setShowCoachArrow(false);
+
+    evaluateMoveWithCoach(sf, fenBefore, fenAfter, lastMove.san, movingColor, ply)
+      .then((fb) => {
+        if (coachReqIdRef.current === reqId) {
+          setCoachFeedback(fb);
+          setCoachThinking(false);
+        }
+      })
+      .catch(() => {
+        if (coachReqIdRef.current === reqId) {
+          setCoachThinking(false);
+        }
+      });
+  }, [
+    coachEnabled,
+    activeTab,
+    isOnlineMatch,
+    effectiveModeId,
+    serializedMoves,
+    fensByPly,
+    selectedBot.styleTag,
+    playerColor,
+  ]);
+
   // Bot automatic response across ALL Modes (Fog of War, Crazyhouse, KOTH, Three-Check, Chess960, Standard!)
   useEffect(() => {
     if (isOnlineMatch || activeTab !== 'play' || !isAtLatestPly || isGameFinished) {
@@ -3200,7 +3325,7 @@ export const App: React.FC = () => {
       {/* Top Header (Mobile) / Left Sidebar (Desktop) */}
       <LeftSidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleNavigateTab}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         language={language}
@@ -3229,7 +3354,7 @@ export const App: React.FC = () => {
           boardTheme={boardTheme}
           t={t}
           selectedBotId={selectedBotId}
-          onNavigate={setActiveTab}
+          onNavigate={handleNavigateTab}
           onQuickPlayWithBot={handleQuickPlayWithBot}
           onQuickPlayMode={handleSelectModeAndStart}
           onShowModeRules={setRulesModalModeId}
@@ -3978,6 +4103,11 @@ export const App: React.FC = () => {
             onToggleAutoFlipLocal2P={() => setAutoFlipLocal2P((v) => !v)}
             local2PShowEval={local2PShowEval}
             onToggleLocal2PShowEval={() => setLocal2PShowEval((v) => !v)}
+            coachEnabled={coachEnabled}
+            onToggleCoach={() => setCoachEnabled((v) => !v)}
+            coachFeedback={coachFeedback}
+            coachThinking={coachThinking}
+            onShowCoachArrow={() => setShowCoachArrow(true)}
             onStartConstructedMatch={handleStartConstructedMatch}
           />
           )}
@@ -3997,7 +4127,7 @@ export const App: React.FC = () => {
       {/* Mobile Fixed Bottom Navigation */}
       <MobileBottomNav
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleNavigateTab}
         t={t}
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}

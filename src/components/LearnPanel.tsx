@@ -246,15 +246,29 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                     </p>
                   </div>
                 ) : session.wrongMoveFlash ? (
-                  <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-2.5 text-xs text-rose-600 dark:text-rose-300">
-                    {language === 'ru'
-                      ? `Ход ${session.wrongMoveFlash} не решает задачу. Попробуйте ещё раз или нажмите «Подсказка».`
-                      : `${session.wrongMoveFlash} is not the best move. Try again or use Hint.`}
+                  <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-2.5 space-y-1 text-xs text-rose-600 dark:text-rose-300">
+                    <div>
+                      {language === 'ru'
+                        ? `Ход ${session.wrongMoveFlash} не решает задачу.`
+                        : `${session.wrongMoveFlash} is not the winning move.`}
+                    </div>
+                    <div className="text-[11px] opacity-90">
+                      {language === 'ru'
+                        ? `Совет тренера: проверьте форсированные ходы (шахи, взятия) по теме «${activePuzzle.theme.ru}».`
+                        : `Coach tip: look for forcing moves (checks, captures) around "${activePuzzle.theme.en}".`}
+                    </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
-                    {activePuzzle.prompt[language]}
-                  </p>
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                      {activePuzzle.prompt[language]}
+                    </p>
+                    <p className="text-[11px] text-[#5B4FE0] dark:text-[#CBB7FF] leading-snug">
+                      {language === 'ru'
+                        ? `План тренера: ищите идею «${activePuzzle.theme.ru}» — начните с проверки всех шахов и нападений.`
+                        : `Coach plan: look for the "${activePuzzle.theme.en}" motif — check forcing checks and attacks first.`}
+                    </p>
+                  </div>
                 )}
 
                 <div className="grid grid-cols-3 gap-1.5 pt-0.5">
@@ -444,10 +458,17 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                       {activeLesson.practicePrompt[language]}
                     </p>
                     {session.wrongMoveFlash && (
-                      <div className="text-xs text-rose-500 font-medium">
-                        {language === 'ru'
-                          ? `Ход ${session.wrongMoveFlash} не подходит — попробуйте ещё раз.`
-                          : `${session.wrongMoveFlash} is not right — try again.`}
+                      <div className="text-xs text-rose-500 font-medium space-y-0.5">
+                        <div>
+                          {language === 'ru'
+                            ? `Ход ${session.wrongMoveFlash} не подходит — попробуйте ещё раз.`
+                            : `${session.wrongMoveFlash} is not right — try again.`}
+                        </div>
+                        <div className="text-[11px] opacity-90">
+                          {language === 'ru'
+                            ? 'Тренер: перечитайте пункты 1–3 выше и найдите форсированное продолжение.'
+                            : 'Coach: review key points 1–3 above and look for the forcing move.'}
+                        </div>
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
