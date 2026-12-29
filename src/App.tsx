@@ -73,8 +73,10 @@ import { CoachFeedback, evaluateMoveWithCoach } from './utils/coachEngine';
 import {
   ExplorerPositionData,
   ExplorerSource,
+  fetchLichessCloudEval,
   fetchOpeningExplorer,
 } from './utils/openingExplorer';
+import { loadVerifiedPuzzles } from './utils/puzzleLoader';
 import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
 import {
   acceptChallengeAndCreateGame,
@@ -434,6 +436,7 @@ export const App: React.FC = () => {
     }
   });
   const [learnSubMode, setLearnSubMode] = useState<'puzzles' | 'lessons'>('puzzles');
+  const [verifiedPuzzles, setVerifiedPuzzles] = useState<ChessPuzzle[]>([]);
   const [learnSession, setLearnSession] = useState<LearnSessionState | null>(null);
   const [coachEnabled, setCoachEnabled] = useState<boolean>(false);
   const [coachFeedback, setCoachFeedback] = useState<CoachFeedback | null>(null);
@@ -1479,32 +1482,63 @@ export const App: React.FC = () => {
     const reqId = ++workerReqIdRef.current;
     setIsLiveEvaluating(true);
 
-    if (sfReview) {
-      sfReview
-        .evaluatePosition(viewedFen, 12, 3)
-        .then((res) => {
-          if (workerReqIdRef.current === reqId) {
+    const runLocalFallback = () => {
+      if (workerReqIdRef.current !== reqId) return;
+      if (sfReview) {
+        sfReview
+          .evaluatePosition(viewedFen, 14, 3)
+          .then((res) => {
+            if (workerReqIdRef.current === reqId) {
+              setSingleFenCache((prev) => ({
+                ...prev,
+                [viewedFen]: {
+                  evalWhiteCp: res.evalWhiteCp,
+                  mateIn: res.mateIn,
+                  bestMoveSan: res.bestMoveSan,
+                  bestMoveFrom: res.bestMoveFrom,
+                  bestMoveTo: res.bestMoveTo,
+                  topLines: res.topLines,
+                },
+              }));
+              setIsLiveEvaluating(false);
+            }
+          })
+          .catch(() => {
+            if (workerReqIdRef.current === reqId) {
+              setIsLiveEvaluating(false);
+            }
+          });
+      } else {
+        setIsLiveEvaluating(false);
+      }
+    };
+
+    if (isExplorerEngineActive || (activeTab === 'analysis' && analysisMode === 'live')) {
+      fetchLichessCloudEval(viewedFen)
+        .then((cloud) => {
+          if (workerReqIdRef.current !== reqId) return;
+          if (cloud) {
             setSingleFenCache((prev) => ({
               ...prev,
               [viewedFen]: {
-                evalWhiteCp: res.evalWhiteCp,
-                mateIn: res.mateIn,
-                bestMoveSan: res.bestMoveSan,
-                bestMoveFrom: res.bestMoveFrom,
-                bestMoveTo: res.bestMoveTo,
-                topLines: res.topLines,
+                evalWhiteCp: cloud.evalWhiteCp,
+                mateIn: cloud.mateIn,
+                bestMoveSan: cloud.bestMoveSan,
+                bestMoveFrom: cloud.bestMoveFrom,
+                bestMoveTo: cloud.bestMoveTo,
+                topLines: cloud.topLines,
               },
             }));
             setIsLiveEvaluating(false);
+          } else {
+            runLocalFallback();
           }
         })
         .catch(() => {
-          if (workerReqIdRef.current === reqId) {
-            setIsLiveEvaluating(false);
-          }
+          runLocalFallback();
         });
     } else {
-      setIsLiveEvaluating(false);
+      runLocalFallback();
     }
   }, [
     activeTab,
@@ -2300,16 +2334,46 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // Auto-load first unsolved puzzle when opening Learn -> Puzzles
+  // Lazy-load 1,150+ Stockfish-verified Lichess CC0 puzzles when opening Learn tab
+  useEffect(() => {
+    if (activeTab !== 'learn' || verifiedPuzzles.length > 0) return;
+    let cancelled = false;
+    loadVerifiedPuzzles().then((list) => {
+      if (!cancelled && list.length > 0) {
+        setVerifiedPuzzles(list);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, verifiedPuzzles.length]);
+
+  const activePuzzlePool = verifiedPuzzles.length > 0 ? verifiedPuzzles : CHESS_PUZZLES;
+
+  // Auto-load first unsolved puzzle when opening Learn -> Puzzles (or upgrading to verified 1,150 pack)
   useEffect(() => {
     if (activeTab !== 'learn' || learnSubMode !== 'puzzles') return;
-    if (learnSession && learnSession.kind === 'puzzle') return;
+    const needsUpgradeToVerified =
+      verifiedPuzzles.length > 0 &&
+      learnSession?.kind === 'puzzle' &&
+      !learnSession.itemId.startsWith('li-') &&
+      learnSession.currentPly === 0 &&
+      !learnSession.completed;
+    if (learnSession && learnSession.kind === 'puzzle' && !needsUpgradeToVerified) return;
     const firstUnsolved =
-      CHESS_PUZZLES.find((p) => !solvedLearnIds.includes(p.id)) || CHESS_PUZZLES[0];
+      activePuzzlePool.find((p) => !solvedLearnIds.includes(p.id)) || activePuzzlePool[0];
     if (firstUnsolved) {
       handleStartPuzzle(firstUnsolved);
     }
-  }, [activeTab, learnSubMode, learnSession, solvedLearnIds, handleStartPuzzle]);
+  }, [
+    activeTab,
+    learnSubMode,
+    learnSession,
+    solvedLearnIds,
+    verifiedPuzzles.length,
+    activePuzzlePool,
+    handleStartPuzzle,
+  ]);
 
   // Learn Mode: automatically play opponent's defensive replies in multi-move puzzles & lessons
   useEffect(() => {
@@ -3937,6 +4001,7 @@ export const App: React.FC = () => {
             <LearnPanel
               language={language}
               subMode={learnSubMode}
+              puzzles={activePuzzlePool}
               onChangeSubMode={(mode) => {
                 setLearnSubMode(mode);
                 if (mode === 'lessons') {

@@ -220,30 +220,29 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
           <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
             {/* Source Switcher + Opening Name Banner */}
             <div className="rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.03] p-2.5 space-y-2 shrink-0">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
                 <div className="inline-flex rounded-lg p-0.5 bg-zinc-200/70 dark:bg-black/40">
-                  <button
-                    type="button"
-                    onClick={() => onChangeExplorerSource('masters')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                      explorerSource === 'masters'
-                        ? 'bg-white dark:bg-[#1A1C26] text-zinc-900 dark:text-white shadow-xs'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {language === 'ru' ? 'Мастера' : 'Masters'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeExplorerSource('lichess')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
-                      explorerSource === 'lichess'
-                        ? 'bg-white dark:bg-[#1A1C26] text-zinc-900 dark:text-white shadow-xs'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    }`}
-                  >
-                    {language === 'ru' ? 'Все игроки' : 'All Players'}
-                  </button>
+                  {(
+                    [
+                      { id: 'masters', ru: 'Мастера', en: 'Masters' },
+                      { id: 'lichess-top', ru: '2200+', en: '2200+' },
+                      { id: 'lichess-club', ru: '1600+', en: '1600+' },
+                      { id: 'lichess', ru: 'Все', en: 'All' },
+                    ] as const
+                  ).map((tier) => (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => onChangeExplorerSource(tier.id)}
+                      className={`px-2 py-1 rounded-md text-[10px] font-semibold transition ${
+                        explorerSource === tier.id
+                          ? 'bg-white dark:bg-[#1A1C26] text-zinc-900 dark:text-white shadow-xs'
+                          : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                      }`}
+                    >
+                      {tier[language]}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -427,6 +426,37 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   })
                 )}
               </div>
+
+              {explorerData?.topGames && explorerData.topGames.length > 0 && (
+                <div className="border-t border-zinc-200/80 dark:border-white/[0.06] px-2.5 py-1.5 bg-zinc-100/50 dark:bg-white/[0.02] shrink-0">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
+                    {language === 'ru' ? 'Топ-партии в этой позиции' : 'Top Reference Games'}
+                  </div>
+                  <div className="space-y-1 max-h-[76px] overflow-y-auto pr-0.5">
+                    {explorerData.topGames.slice(0, 4).map((g) => (
+                      <a
+                        key={g.id}
+                        href={`https://lichess.org/${g.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 text-[10px] hover:text-[#5B4FE0] dark:hover:text-[#CBB7FF] transition"
+                      >
+                        <span className="truncate text-zinc-700 dark:text-zinc-300">
+                          {g.whiteName} ({g.whiteRating}) – {g.blackName} ({g.blackRating})
+                        </span>
+                        <span className="font-mono font-bold text-[9px] shrink-0 px-1 rounded bg-zinc-200/80 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-300">
+                          {g.winner === 'white'
+                            ? '1-0'
+                            : g.winner === 'black'
+                            ? '0-1'
+                            : '½-½'}
+                          {g.year ? ` · ${g.year}` : ''}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Compact Current Line Strip + Step Controls */}

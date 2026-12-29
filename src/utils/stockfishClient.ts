@@ -212,6 +212,7 @@ export class StockfishEngine {
       const perspectiveSign = turnColor === 'w' ? 1 : -1;
 
       w.postMessage('stop');
+      w.postMessage('setoption name UCI_LimitStrength value false');
       w.postMessage('setoption name Skill Level value 20');
       w.postMessage('setoption name Contempt value 0');
       w.postMessage(`setoption name MultiPV value ${multiPv}`);
@@ -222,10 +223,16 @@ export class StockfishEngine {
       await new Promise<void>((resolve) => {
         const safetyTimer = window.setTimeout(() => {
           w.postMessage('stop');
-        }, 3500);
+        }, 6500);
 
         const listener = (line: string) => {
-          if (line.startsWith('info ') && line.includes(' pv ') && line.includes(' score ')) {
+          if (
+            line.startsWith('info ') &&
+            line.includes(' pv ') &&
+            line.includes(' score ') &&
+            !line.includes(' upperbound') &&
+            !line.includes(' lowerbound')
+          ) {
             const depthMatch = line.match(/\bdepth (\d+)/);
             const mpvMatch = line.match(/\bmultipv (\d+)/);
             const cpMatch = line.match(/\bscore cp (-?\d+)/);

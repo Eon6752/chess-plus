@@ -89,10 +89,60 @@ export const OPENING_CATALOG: OpeningFamily[] = [
         },
         moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'c3', 'dxc3', 'Nxc3', 'Bb4', 'Bc4', 'Nf6', 'O-O', 'O-O', 'e5'],
       },
+      {
+        id: 'scotch-classical-nb3',
+        eco: 'C45',
+        name: { ru: 'Классический с 5. Nb3', en: 'Classical 5. Nb3 Variation' },
+        idea: {
+          ru: 'Отводим коня с темпом на b3, атакуя слона c5, и готовим связку Bg5 с давлением на d5.',
+          en: 'Retreat the Knight with tempo against the c5 Bishop, then pin with Bg5 and pressure d5.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Bc5', 'Nb3', 'Bb6', 'Nc3', 'Nf6', 'Qe2', 'O-O', 'Bg5'],
+      },
+      {
+        id: 'scotch-steinitz-qh4',
+        eco: 'C45',
+        name: { ru: 'Вариант Стейница (4...Qh4)', en: 'Steinitz Variation (4...Qh4)' },
+        idea: {
+          ru: 'Чёрные рано выводят ферзя за пешкой e4 — жертвуем её ради мощного вторжения Nb5 и атаки на короля!',
+          en: 'Black grabs e4 early—sacrifice it for Nb5! and a ferocious lead in development.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4', 'Qh4', 'Nc3', 'Bb4', 'Be2', 'Qxe4', 'Nb5', 'Bxc3+', 'bxc3', 'Kd8', 'O-O'],
+      },
+      {
+        id: 'scotch-four-knights',
+        eco: 'C47',
+        name: { ru: 'Шотландский дебют четырёх коней', en: 'Scotch Four Knights' },
+        idea: {
+          ru: 'Порядок ходов через 3. Nc3 Nf6 4. d4 — создаём гибкий центр и удобное развитие слонов.',
+          en: 'Reach Scotch structures via Four Knights with harmonious piece development.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Nc3', 'Nf6', 'd4', 'exd4', 'Nxd4', 'Bb4', 'Nxc6', 'bxc6', 'Bd3', 'd5', 'exd5', 'cxd5', 'O-O'],
+      },
+      {
+        id: 'scotch-gambit-dubois',
+        eco: 'C44',
+        name: { ru: 'Шотландский гамбит: прорыв 6. e5', en: 'Scotch Gambit: 6. e5 Thrust' },
+        idea: {
+          ru: 'После 4. Bc4 Bc5 5. c3 Nf6 немедленно толкаем e5, переходя к острой борьбе в стиле Итальянской.',
+          en: 'Push e5 immediately after 5. c3 Nf6 to launch a razor-sharp central initiative.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Bc4', 'Bc5', 'c3', 'Nf6', 'e5', 'd5', 'Bb5', 'Ne4', 'cxd4', 'Bb4+', 'Nbd2'],
+      },
+      {
+        id: 'scotch-goring-declined',
+        eco: 'C44',
+        name: { ru: 'Отказанный гамбит Гёринга (4...d5)', en: 'Göring Gambit Declined (4...d5)' },
+        idea: {
+          ru: 'Если чёрные отказываются от жертвы ходом 4...d5, вскрываем центр и получаем перевес в развитии.',
+          en: 'When Black declines with 4...d5, open the center and exploit the exposed Black Queen.',
+        },
+        moves: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'c3', 'd5', 'exd5', 'Qxd5', 'cxd4', 'Bg4', 'Be2', 'Bb4+', 'Nc3', 'Bxf3', 'Bxf3'],
+      },
     ],
   },
 
-  // ================= 2. QUEEN'S GAMBIT (WHITE — 6 BRANCHES) =================
+  // ================= 2. QUEEN'S GAMBIT (WHITE — 11 BRANCHES) =================
   {
     id: 'queens-gambit',
     side: 'w',
@@ -163,10 +213,60 @@ export const OPENING_CATALOG: OpeningFamily[] = [
         },
         moves: ['d4', 'd5', 'c4', 'e6', 'Nc3', 'c5', 'cxd5', 'exd5', 'Nf3', 'Nc6', 'g3', 'Nf6', 'Bg2', 'Be7', 'O-O'],
       },
+      {
+        id: 'qg-ragozin',
+        eco: 'D38',
+        name: { ru: 'Защита Рагозина (4...Bb4)', en: 'Ragozin Defense (4...Bb4)' },
+        idea: {
+          ru: 'Связываем коня f6 ходом Bg5, переходим к активной фигурной игре с давлением по линии c.',
+          en: 'Pin the f6 Knight with Bg5 and build strong queenside pressure along the c-file.',
+        },
+        moves: ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Nf3', 'Bb4', 'Bg5', 'h6', 'Bxf6', 'Qxf6', 'e3', 'O-O', 'Rc1'],
+      },
+      {
+        id: 'qg-vienna',
+        eco: 'D37',
+        name: { ru: 'Венский вариант (4...dxc4)', en: 'Vienna Variation (4...dxc4)' },
+        idea: {
+          ru: 'Чёрные берут на c4 в острый момент — отвечаем 5. e4!, захватывая весь центр и атакуя на королевском.',
+          en: 'Meet 4...dxc4 with 5. e4! to seize a massive center and launch a sharp initiative.',
+        },
+        moves: ['d4', 'd5', 'c4', 'e6', 'Nf3', 'Nf6', 'Nc3', 'dxc4', 'e4', 'Bb4', 'Bg5', 'c5', 'Bxc4', 'cxd4', 'Nxd4'],
+      },
+      {
+        id: 'qg-lasker',
+        eco: 'D56',
+        name: { ru: 'Вариант Ласкера (7...Ne4)', en: 'Lasker Defense (7...Ne4)' },
+        idea: {
+          ru: 'После массовых разменов сохраняем пространственный перевес в центре и играем на слабую пешку d5.',
+          en: 'After Black’s simplifying ...Ne4, maintain a lasting central space advantage.',
+        },
+        moves: ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'Bg5', 'Be7', 'e3', 'O-O', 'Nf3', 'h6', 'Bh4', 'Ne4', 'Bxe7', 'Qxe7', 'cxd5'],
+      },
+      {
+        id: 'qg-albin',
+        eco: 'D08',
+        name: { ru: 'Против контргамбита Альбина (2...e5)', en: 'Vs Albin Countergambit (2...e5)' },
+        idea: {
+          ru: 'Фианкеттируем слона на g2, спокойно подрываем выскочившую пешку d4 и остаёмся с лишней пешкой.',
+          en: 'Fianchetto on g2 to undermine Black’s d4 wedge and consolidate the extra pawn.',
+        },
+        moves: ['d4', 'd5', 'c4', 'e5', 'dxe5', 'd4', 'Nf3', 'Nc6', 'g3', 'Be6', 'Nbd2', 'Qd7', 'Bg2', 'O-O-O', 'O-O'],
+      },
+      {
+        id: 'qg-chigorin',
+        eco: 'D07',
+        name: { ru: 'Против защиты Чигорина (2...Nc6)', en: 'Vs Chigorin Defense (2...Nc6)' },
+        idea: {
+          ru: 'Получаем пару слонов и мощный пешечный центр — идеальная позиция для методичного переигрывания.',
+          en: 'Secure the bishop pair and a powerful central pawn mass against Black’s irregular setup.',
+        },
+        moves: ['d4', 'd5', 'c4', 'Nc6', 'Nf3', 'Bg4', 'cxd5', 'Bxf3', 'gxf3', 'Qxd5', 'e3', 'e5', 'Nc3', 'Bb4', 'Bd2'],
+      },
     ],
   },
 
-  // ================= 3. SICILIAN DEFENSE (BLACK — 7 BRANCHES) =================
+  // ================= 3. SICILIAN DEFENSE (BLACK — 11 BRANCHES) =================
   {
     id: 'sicilian',
     side: 'b',
@@ -247,10 +347,50 @@ export const OPENING_CATALOG: OpeningFamily[] = [
         },
         moves: ['e4', 'c5', 'Nf3', 'Nc6', 'Bb5', 'g6', 'O-O', 'Bg7', 'Re1', 'Nf6', 'c3', 'O-O', 'd4', 'd5'],
       },
+      {
+        id: 'sicilian-najdorf-sozin',
+        eco: 'B87',
+        name: { ru: 'Найдорф против Атаки Фишера–Созина (6. Bc4)', en: 'Najdorf vs Fischer–Sozin (6. Bc4)' },
+        idea: {
+          ru: 'Перекрываем диагональ слону ходом ...e6 и немедленно захватываем пространство на ферзевом фланге ходом ...b5!',
+          en: 'Blunt the c4 Bishop with ...e6 and seize instant queenside space with ...b5!',
+        },
+        moves: ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4', 'Nxd4', 'Nf6', 'Nc3', 'a6', 'Bc4', 'e6', 'Bb3', 'b5', 'O-O', 'Be7'],
+      },
+      {
+        id: 'sicilian-taimanov',
+        eco: 'B48',
+        name: { ru: 'Вариант Тайманова (2...e6 4...Nc6)', en: 'Taimanov Variation (2...e6 4...Nc6)' },
+        idea: {
+          ru: 'Гибкая расстановка с ...Qc7, ...a6 и ...Bb4 — создаём мгновенную контригру против центра e4.',
+          en: 'Flexible ...Qc7, ...a6, and ...Bb4 setup generating immediate counterplay against e4.',
+        },
+        moves: ['e4', 'c5', 'Nf3', 'e6', 'd4', 'cxd4', 'Nxd4', 'Nc6', 'Nc3', 'Qc7', 'Be3', 'a6', 'Qd2', 'Nf6', 'O-O-O', 'Bb4'],
+      },
+      {
+        id: 'sicilian-smith-morra',
+        eco: 'B21',
+        name: { ru: 'Против гамбита Смита–Морры (3. c3)', en: 'Vs Smith–Morra Gambit (3. c3)' },
+        idea: {
+          ru: 'Смело принимаем пешку и строим непробиваемую крепость ...e6, ...Nf6, ...Be7, ...O-O с лишней пешкой!',
+          en: 'Accept the pawn confidently and build an unbreakable fortress with ...e6, ...Nf6, and ...Be7.',
+        },
+        moves: ['e4', 'c5', 'd4', 'cxd4', 'c3', 'dxc3', 'Nxc3', 'Nc6', 'Nf3', 'd6', 'Bc4', 'e6', 'O-O', 'Nf6', 'Qe2', 'Be7'],
+      },
+      {
+        id: 'sicilian-moscow',
+        eco: 'B52',
+        name: { ru: 'Против Московского варианта (3. Bb5+)', en: 'Vs Moscow Variation (3. Bb5+)' },
+        idea: {
+          ru: 'Меняем белопольных слонов ходом 3...Bd7, спокойно развиваем фигуры и наносим контрудар ...d5 в центре.',
+          en: 'Trade light-squared Bishops with 3...Bd7, develop smoothly, and strike back with ...d5.',
+        },
+        moves: ['e4', 'c5', 'Nf3', 'd6', 'Bb5+', 'Bd7', 'Bxd7+', 'Qxd7', 'O-O', 'Nf6', 'Qe2', 'Nc6', 'c3', 'e6', 'd4', 'cxd4'],
+      },
     ],
   },
 
-  // ================= 4. FRENCH DEFENSE (BLACK — 7 BRANCHES) =================
+  // ================= 4. FRENCH DEFENSE (BLACK — 11 BRANCHES) =================
   {
     id: 'french',
     side: 'b',
@@ -330,6 +470,46 @@ export const OPENING_CATALOG: OpeningFamily[] = [
           en: 'Activate the light-squared Bishop freely, castle quickly, and contest the open e-file.',
         },
         moves: ['e4', 'e6', 'd4', 'd5', 'exd5', 'exd5', 'Nf3', 'Nf6', 'Bd3', 'Bd6', 'O-O', 'O-O', 'Bg5', 'Bg4'],
+      },
+      {
+        id: 'french-winawer-poisoned',
+        eco: 'C18',
+        name: { ru: 'Винавер: отравленная пешка (7. Qg4)', en: 'Winawer Poisoned Pawn (7. Qg4)' },
+        idea: {
+          ru: 'Отдаём пешку g7 ради сокрушительной контригры по центру — белые теряют координацию, а чёрные атакуют!',
+          en: 'Sacrifice g7 for devastating central counterplay with ...Qc7, ...Rg8, and ...cxd4!',
+        },
+        moves: ['e4', 'e6', 'd4', 'd5', 'Nc3', 'Bb4', 'e5', 'c5', 'a3', 'Bxc3+', 'bxc3', 'Ne7', 'Qg4', 'Qc7', 'Qxg7', 'Rg8', 'Qxh7', 'cxd4'],
+      },
+      {
+        id: 'french-mccutcheon',
+        eco: 'C12',
+        name: { ru: 'Вариант Мак-Кэтчона (4. Bg5 Bb4)', en: 'McCutcheon Variation (4. Bg5 Bb4)' },
+        idea: {
+          ru: 'Вместо пассивного ...Be7 контратакуем коня c3, врываемся конём на e4 и переворачиваем игру!',
+          en: 'Counter-pin with 4...Bb4! and leap into e4 for fierce, double-edged counterplay.',
+        },
+        moves: ['e4', 'e6', 'd4', 'd5', 'Nc3', 'Nf6', 'Bg5', 'Bb4', 'e5', 'h6', 'Bd2', 'Bxc3', 'bxc3', 'Ne4', 'Qg4', 'Kf8'],
+      },
+      {
+        id: 'french-steinitz',
+        eco: 'C11',
+        name: { ru: 'Система Стейница (4. e5 Nfd7 5. f4)', en: 'Steinitz System (4. e5 Nfd7 5. f4)' },
+        idea: {
+          ru: 'Подрываем центр ходом ...c5, выводим слона на c5 с давлением на d4 и f2 и быстро рокируемся.',
+          en: 'Strike at d4 with ...c5 and ...Nc6, activate the Bishop to c5, and castle safely.',
+        },
+        moves: ['e4', 'e6', 'd4', 'd5', 'Nc3', 'Nf6', 'e5', 'Nfd7', 'f4', 'c5', 'Nf3', 'Nc6', 'Be3', 'cxd4', 'Nxd4', 'Bc5'],
+      },
+      {
+        id: 'french-kia',
+        eco: 'C00',
+        name: { ru: 'Против староиндийской атаки (2. d3)', en: "Vs King's Indian Attack (2. d3)" },
+        idea: {
+          ru: 'Захватываем пространство на ферзевом фланге с ...c5 и ...b5, опережая атаку белых на королевском.',
+          en: 'Expand rapidly on the queenside with ...c5 and ...b5 before White’s kingside attack gets rolling.',
+        },
+        moves: ['e4', 'e6', 'd3', 'd5', 'Nd2', 'Nf6', 'Ngf3', 'c5', 'g3', 'Nc6', 'Bg2', 'Be7', 'O-O', 'O-O', 'Re1', 'b5'],
       },
     ],
   },

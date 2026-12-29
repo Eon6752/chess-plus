@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -36,6 +36,7 @@ export interface LearnSessionState {
 interface LearnPanelProps {
   language: Language;
   subMode: 'puzzles' | 'lessons';
+  puzzles?: ChessPuzzle[];
   onChangeSubMode: (mode: 'puzzles' | 'lessons') => void;
   session: LearnSessionState | null;
   solvedIds: string[];
@@ -62,6 +63,7 @@ const DIFF_BADGE_CLASS: Record<LearnDifficulty, string> = {
 export const LearnPanel: React.FC<LearnPanelProps> = ({
   language,
   subMode,
+  puzzles = CHESS_PUZZLES,
   onChangeSubMode,
   session,
   solvedIds,
@@ -74,22 +76,27 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
 }) => {
   const [diffFilter, setDiffFilter] = useState<'all' | LearnDifficulty>('all');
   const [themeFilter, setThemeFilter] = useState<'all' | LearnThemeKey>('all');
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
+  const [visibleCount, setVisibleCount] = useState<number>(40);
 
   const filteredPuzzles = useMemo(
     () =>
-      CHESS_PUZZLES.filter((p) => {
+      puzzles.filter((p) => {
         if (diffFilter !== 'all' && p.difficulty !== diffFilter) return false;
         if (themeFilter !== 'all' && p.themeKey !== themeFilter) return false;
         return true;
       }),
-    [diffFilter, themeFilter]
+    [puzzles, diffFilter, themeFilter]
   );
 
   const handlePracticeLessonTheme = (themeKey: LearnThemeKey) => {
     setDiffFilter('all');
     setThemeFilter(themeKey);
+    setVisibleCount(40);
     onChangeSubMode('puzzles');
-    const first = CHESS_PUZZLES.find((p) => p.themeKey === themeKey);
+    const first =
+      puzzles.find((p) => p.themeKey === themeKey && !solvedIds.includes(p.id)) ||
+      puzzles.find((p) => p.themeKey === themeKey);
     if (first) onStartPuzzle(first);
   };
 
@@ -103,7 +110,7 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
 
   const activePuzzle =
     session?.kind === 'puzzle'
-      ? CHESS_PUZZLES.find((p) => p.id === session.itemId) || null
+      ? puzzles.find((p) => p.id === session.itemId) || null
       : null;
 
   const activeLesson =
@@ -112,13 +119,39 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
       : null;
 
   const nextPuzzle = useMemo(() => {
-    if (!activePuzzle) return filteredPuzzles[0] || CHESS_PUZZLES[0];
-    const idx = filteredPuzzles.findIndex((p) => p.id === activePuzzle.id);
-    if (idx >= 0 && idx + 1 < filteredPuzzles.length) {
-      return filteredPuzzles[idx + 1];
+    const pool = filteredPuzzles.length > 0 ? filteredPuzzles : puzzles;
+    if (!activePuzzle) {
+      return pool.find((p) => !solvedIds.includes(p.id)) || pool[0];
     }
-    return filteredPuzzles[0] || CHESS_PUZZLES[0];
-  }, [activePuzzle, filteredPuzzles]);
+    const idx = pool.findIndex((p) => p.id === activePuzzle.id);
+    // Prefer next unsolved puzzle after current index, wrapping around
+    for (let step = 1; step <= pool.length; step++) {
+      const candidate = pool[(Math.max(0, idx) + step) % pool.length];
+      if (candidate.id !== activePuzzle.id && !solvedIds.includes(candidate.id)) {
+        return candidate;
+      }
+    }
+    return pool[(Math.max(0, idx) + 1) % pool.length] || pool[0];
+  }, [activePuzzle, filteredPuzzles, puzzles, solvedIds]);
+
+  // Auto-advance immediately to the next puzzle when solved correctly!
+  useEffect(() => {
+    if (
+      !autoAdvance ||
+      subMode !== 'puzzles' ||
+      !session ||
+      session.kind !== 'puzzle' ||
+      !session.completed ||
+      !nextPuzzle ||
+      nextPuzzle.id === session.itemId
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      onStartPuzzle(nextPuzzle);
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [autoAdvance, subMode, session, nextPuzzle, onStartPuzzle]);
 
   const nextLesson = useMemo(() => {
     if (!activeLesson) return null;
@@ -129,12 +162,21 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
     return null;
   }, [activeLesson]);
 
-  const solvedPuzzlesCount = CHESS_PUZZLES.filter((p) =>
-    solvedIds.includes(p.id)
-  ).length;
+  const solvedPuzzlesCount = useMemo(
+    () => puzzles.filter((p) => solvedIds.includes(p.id)).length,
+    [puzzles, solvedIds]
+  );
   const solvedLessonsCount = CHESS_LESSONS.filter((l) =>
     solvedIds.includes(l.id)
   ).length;
+
+  const themeCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of puzzles) {
+      counts[p.themeKey] = (counts[p.themeKey] || 0) + 1;
+    }
+    return counts;
+  }, [puzzles]);
 
   return (
     <section className="flex w-full max-h-[42dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
@@ -154,11 +196,31 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                 : 'Classic chess books: from forks to Zugzwang'}
             </p>
           </div>
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EFEDFC] text-[#5B4FE0] dark:bg-white/[0.07] dark:text-[#CBB7FF]">
-            {subMode === 'puzzles'
-              ? `${solvedPuzzlesCount}/${CHESS_PUZZLES.length}`
-              : `${solvedLessonsCount}/${CHESS_LESSONS.length}`}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {subMode === 'puzzles' && (
+              <button
+                type="button"
+                onClick={() => setAutoAdvance((v) => !v)}
+                title={
+                  language === 'ru'
+                    ? 'Автоматически переходить к следующей задаче после решения'
+                    : 'Automatically advance to the next puzzle on solve'
+                }
+                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                  autoAdvance
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+                    : 'bg-zinc-100 dark:bg-white/[0.05] text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-white/[0.08]'
+                }`}
+              >
+                {language === 'ru' ? 'Авто →' : 'Auto →'}
+              </button>
+            )}
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EFEDFC] text-[#5B4FE0] dark:bg-white/[0.07] dark:text-[#CBB7FF]">
+              {subMode === 'puzzles'
+                ? `${solvedPuzzlesCount}/${puzzles.length}`
+                : `${solvedLessonsCount}/${CHESS_LESSONS.length}`}
+            </span>
+          </div>
         </div>
 
         {/* 2-Tab Switcher: Puzzles vs Lessons */}
@@ -217,22 +279,28 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                 <button
                   type="button"
-                  onClick={() => setThemeFilter('all')}
+                  onClick={() => {
+                    setThemeFilter('all');
+                    setVisibleCount(40);
+                  }}
                   className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
                     themeFilter === 'all'
                       ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
                       : 'bg-zinc-100 dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.1]'
                   }`}
                 >
-                  {language === 'ru' ? `Все темы (${CHESS_PUZZLES.length})` : `All Themes (${CHESS_PUZZLES.length})`}
+                  {language === 'ru' ? `Все темы (${puzzles.length})` : `All Themes (${puzzles.length})`}
                 </button>
                 {LEARN_THEMES.map((t) => {
-                  const cnt = CHESS_PUZZLES.filter((p) => p.themeKey === t.key).length;
+                  const cnt = themeCounts[t.key] || 0;
                   return (
                     <button
                       key={t.key}
                       type="button"
-                      onClick={() => setThemeFilter(t.key)}
+                      onClick={() => {
+                        setThemeFilter(t.key);
+                        setVisibleCount(40);
+                      }}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
                         themeFilter === t.key
                           ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
@@ -362,9 +430,9 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
               </div>
             )}
 
-            {/* Scrollable Puzzle List */}
+            {/* Scrollable Puzzle List (paginated for 1,150+ items) */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
-              {filteredPuzzles.map((puz) => {
+              {filteredPuzzles.slice(0, visibleCount).map((puz) => {
                 const isActive = activePuzzle?.id === puz.id;
                 const isSolved = solvedIds.includes(puz.id);
                 return (
@@ -406,6 +474,17 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                   </button>
                 );
               })}
+              {filteredPuzzles.length > visibleCount && (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((c) => c + 50)}
+                  className="w-full py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-white/[0.1] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition"
+                >
+                  {language === 'ru'
+                    ? `Показать ещё (${filteredPuzzles.length - visibleCount} осталось)`
+                    : `Load more (${filteredPuzzles.length - visibleCount} left)`}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -477,8 +556,8 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                         <Puzzle className="w-3.5 h-3.5" />
                         <span>
                           {language === 'ru'
-                            ? `Решать задачи по теме (${CHESS_PUZZLES.filter((p) => p.themeKey === activeLesson.themeKey).length})`
-                            : `Practice Theme Puzzles (${CHESS_PUZZLES.filter((p) => p.themeKey === activeLesson.themeKey).length})`}
+                            ? `Решать задачи по теме (${themeCounts[activeLesson.themeKey] || 0})`
+                            : `Practice Theme Puzzles (${themeCounts[activeLesson.themeKey] || 0})`}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
