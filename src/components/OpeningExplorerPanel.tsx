@@ -174,7 +174,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
   }, [moveHistory]);
 
   return (
-    <section className="flex w-full max-h-[42dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
+    <section className="flex w-full max-h-[38dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
       <div className="flex flex-col h-full p-4 gap-3 overflow-hidden">
         {/* Top Header */}
         <div className="flex items-center justify-between gap-2 shrink-0">

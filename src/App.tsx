@@ -3426,8 +3426,11 @@ export const App: React.FC = () => {
         }
       : null;
 
+  const isStudyBoardTab = activeTab === 'learn' || activeTab === 'openings';
   const boardContainerWidthClass = isEditorMode
     ? 'max-w-[min(94vw,calc(100dvh-335px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : isStudyBoardTab
+    ? 'max-w-[min(94vw,calc(62dvh-124px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'analysis'
     ? 'max-w-[min(95vw,calc(100dvh-320px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : 'max-w-[min(95vw,calc(100dvh-285px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
@@ -3788,7 +3791,7 @@ export const App: React.FC = () => {
               {/* Top Player Strip */}
               <div
                 className={`${
-                  isEditorMode ? 'hidden lg:flex' : 'flex'
+                  isEditorMode || isStudyBoardTab ? 'hidden lg:flex' : 'flex'
                 } items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
               >
                 <div className="flex items-center gap-2 min-w-0">
@@ -3926,7 +3929,11 @@ export const App: React.FC = () => {
               </div>
 
               {/* Bottom Player Strip */}
-              <div className="flex items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm">
+              <div
+                className={`${
+                  isStudyBoardTab ? 'hidden lg:flex' : 'flex'
+                } items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
+              >
                 <div className="flex items-center gap-2 min-w-0">
                   <div
                     className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ring-1 flex items-center justify-center font-mono font-bold text-[10px] sm:text-[11px] shrink-0 ${bottomProfile.badgeClass}`}
