@@ -1,0 +1,516 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
+  GraduationCap,
+  Lightbulb,
+  Puzzle,
+  RotateCcw,
+} from 'lucide-react';
+import {
+  CHESS_LESSONS,
+  CHESS_PUZZLES,
+  ChessLesson,
+  ChessPuzzle,
+  LearnDifficulty,
+} from '../constants/learnCatalog';
+import { Language, PieceColor } from '../types/chess';
+
+export interface LearnSessionState {
+  kind: 'puzzle' | 'lesson';
+  itemId: string;
+  fen: string;
+  side: PieceColor;
+  solution: string[];
+  currentPly: number;
+  mistakes: number;
+  wrongMoveFlash: string | null;
+  showHintArrow: boolean;
+  completed: boolean;
+}
+
+interface LearnPanelProps {
+  language: Language;
+  subMode: 'puzzles' | 'lessons';
+  onChangeSubMode: (mode: 'puzzles' | 'lessons') => void;
+  session: LearnSessionState | null;
+  solvedIds: string[];
+  onStartPuzzle: (puzzle: ChessPuzzle) => void;
+  onStartLesson: (lesson: ChessLesson) => void;
+  onRequestHint: () => void;
+  onRestartSession: () => void;
+  onExitLesson: () => void;
+  onAnalyzeCurrentPosition: () => void;
+}
+
+const DIFF_LABELS: Record<LearnDifficulty, Record<Language, string>> = {
+  basic: { ru: 'Базовый', en: 'Basic' },
+  intermediate: { ru: 'Средний', en: 'Intermediate' },
+  advanced: { ru: 'Сложный', en: 'Advanced' },
+};
+
+const DIFF_BADGE_CLASS: Record<LearnDifficulty, string> = {
+  basic: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  intermediate: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+  advanced: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+};
+
+export const LearnPanel: React.FC<LearnPanelProps> = ({
+  language,
+  subMode,
+  onChangeSubMode,
+  session,
+  solvedIds,
+  onStartPuzzle,
+  onStartLesson,
+  onRequestHint,
+  onRestartSession,
+  onExitLesson,
+  onAnalyzeCurrentPosition,
+}) => {
+  const [diffFilter, setDiffFilter] = useState<'all' | LearnDifficulty>('all');
+
+  const filteredPuzzles = useMemo(
+    () =>
+      diffFilter === 'all'
+        ? CHESS_PUZZLES
+        : CHESS_PUZZLES.filter((p) => p.difficulty === diffFilter),
+    [diffFilter]
+  );
+
+  const filteredLessons = useMemo(
+    () =>
+      diffFilter === 'all'
+        ? CHESS_LESSONS
+        : CHESS_LESSONS.filter((l) => l.difficulty === diffFilter),
+    [diffFilter]
+  );
+
+  const activePuzzle =
+    session?.kind === 'puzzle'
+      ? CHESS_PUZZLES.find((p) => p.id === session.itemId) || null
+      : null;
+
+  const activeLesson =
+    session?.kind === 'lesson'
+      ? CHESS_LESSONS.find((l) => l.id === session.itemId) || null
+      : null;
+
+  const nextPuzzle = useMemo(() => {
+    if (!activePuzzle) return filteredPuzzles[0] || CHESS_PUZZLES[0];
+    const idx = filteredPuzzles.findIndex((p) => p.id === activePuzzle.id);
+    if (idx >= 0 && idx + 1 < filteredPuzzles.length) {
+      return filteredPuzzles[idx + 1];
+    }
+    return filteredPuzzles[0] || CHESS_PUZZLES[0];
+  }, [activePuzzle, filteredPuzzles]);
+
+  const nextLesson = useMemo(() => {
+    if (!activeLesson) return null;
+    const idx = CHESS_LESSONS.findIndex((l) => l.id === activeLesson.id);
+    if (idx >= 0 && idx + 1 < CHESS_LESSONS.length) {
+      return CHESS_LESSONS[idx + 1];
+    }
+    return null;
+  }, [activeLesson]);
+
+  const solvedPuzzlesCount = CHESS_PUZZLES.filter((p) =>
+    solvedIds.includes(p.id)
+  ).length;
+  const solvedLessonsCount = CHESS_LESSONS.filter((l) =>
+    solvedIds.includes(l.id)
+  ).length;
+
+  return (
+    <section className="flex flex-1 lg:flex-none w-full lg:w-[395px] xl:w-[425px] shrink-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col h-full overflow-hidden">
+      <div className="flex flex-col h-full p-4 gap-3 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div>
+            <h2 className="text-sm font-bold tracking-tight flex items-center gap-1.5">
+              <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF]" />
+              <span>
+                {language === 'ru' ? 'Уроки и пазлы' : 'Lessons & Puzzles'}
+              </span>
+            </h2>
+            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              {language === 'ru'
+                ? 'Классические учебники: от вилок до цугцванга'
+                : 'Classic chess books: from forks to Zugzwang'}
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EFEDFC] text-[#5B4FE0] dark:bg-white/[0.07] dark:text-[#CBB7FF]">
+            {subMode === 'puzzles'
+              ? `${solvedPuzzlesCount}/${CHESS_PUZZLES.length}`
+              : `${solvedLessonsCount}/${CHESS_LESSONS.length}`}
+          </span>
+        </div>
+
+        {/* 2-Tab Switcher: Puzzles vs Lessons */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
+          <button
+            type="button"
+            onClick={() => onChangeSubMode('puzzles')}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              subMode === 'puzzles'
+                ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Puzzle className="w-3.5 h-3.5" />
+            <span>{language === 'ru' ? 'Пазлы' : 'Puzzles'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeSubMode('lessons')}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+              subMode === 'lessons'
+                ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>{language === 'ru' ? 'Уроки' : 'Lessons'}</span>
+          </button>
+        </div>
+
+        {/* Difficulty Filter Pills */}
+        {!(subMode === 'lessons' && activeLesson) && (
+          <div className="flex items-center gap-1 flex-wrap shrink-0">
+            {(['all', 'basic', 'intermediate', 'advanced'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => setDiffFilter(lvl)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  diffFilter === lvl
+                    ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A]'
+                    : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.12]'
+                }`}
+              >
+                {lvl === 'all'
+                  ? language === 'ru'
+                    ? 'Все'
+                    : 'All'
+                  : DIFF_LABELS[lvl][language]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* ================= PUZZLES VIEW ================= */}
+        {subMode === 'puzzles' && (
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+            {/* Active Puzzle Workspace Card */}
+            {activePuzzle && session && (
+              <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/65 dark:bg-white/[0.04] p-3.5 space-y-2.5 shrink-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                        DIFF_BADGE_CLASS[activePuzzle.difficulty]
+                      }`}
+                    >
+                      {DIFF_LABELS[activePuzzle.difficulty][language]}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-white/80 dark:bg-black/40 text-zinc-700 dark:text-zinc-300">
+                      {activePuzzle.rating}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-[#5B4FE0] dark:text-[#CBB7FF]">
+                    {activePuzzle.theme[language]}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="text-sm font-bold">
+                    {activePuzzle.title[language]}
+                  </div>
+                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {activePuzzle.bookSource[language]}
+                  </div>
+                </div>
+
+                {session.completed ? (
+                  <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/30 p-2.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        {language === 'ru' ? 'Задача решена!' : 'Puzzle Solved!'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                      {activePuzzle.explanation[language]}
+                    </p>
+                  </div>
+                ) : session.wrongMoveFlash ? (
+                  <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-2.5 text-xs text-rose-600 dark:text-rose-300">
+                    {language === 'ru'
+                      ? `Ход ${session.wrongMoveFlash} не решает задачу. Попробуйте ещё раз или нажмите «Подсказка».`
+                      : `${session.wrongMoveFlash} is not the best move. Try again or use Hint.`}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
+                    {activePuzzle.prompt[language]}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+                  {session.completed ? (
+                    <button
+                      type="button"
+                      onClick={() => onStartPuzzle(nextPuzzle)}
+                      className="btn-editorial-primary col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold"
+                    >
+                      <span>{language === 'ru' ? 'Следующий' : 'Next Puzzle'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onRequestHint}
+                      className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" />
+                      <span>{language === 'ru' ? 'Подсказка' : 'Hint'}</span>
+                    </button>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={onRestartSession}
+                      title={language === 'ru' ? 'Сначала' : 'Retry'}
+                      className="flex items-center justify-center py-2 rounded-xl border border-zinc-200 dark:border-white/[0.1] hover:bg-white/70 dark:hover:bg-white/[0.08]"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onAnalyzeCurrentPosition}
+                      title="Stockfish"
+                      className="flex items-center justify-center py-2 rounded-xl border border-zinc-200 dark:border-white/[0.1] hover:bg-white/70 dark:hover:bg-white/[0.08]"
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 text-emerald-500" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Scrollable Puzzle List */}
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
+              {filteredPuzzles.map((puz) => {
+                const isActive = activePuzzle?.id === puz.id;
+                const isSolved = solvedIds.includes(puz.id);
+                return (
+                  <button
+                    key={puz.id}
+                    type="button"
+                    onClick={() => onStartPuzzle(puz)}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-left transition ${
+                      isActive
+                        ? 'border-[#5B4FE0]/65 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.07]'
+                        : 'border-zinc-200 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-[#5B4FE0] dark:text-[#CBB7FF]">
+                          {puz.rating}
+                        </span>
+                        <span className="text-xs font-semibold truncate">
+                          {puz.title[language]}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                        {puz.theme[language]}
+                      </div>
+                    </div>
+
+                    {isSolved ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    ) : (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                          DIFF_BADGE_CLASS[puz.difficulty]
+                        }`}
+                      >
+                        {DIFF_LABELS[puz.difficulty][language]}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ================= LESSONS VIEW ================= */}
+        {subMode === 'lessons' && (
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+            {activeLesson && session ? (
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                      DIFF_BADGE_CLASS[activeLesson.difficulty]
+                    }`}
+                  >
+                    {DIFF_LABELS[activeLesson.difficulty][language]}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onExitLesson}
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  >
+                    {language === 'ru' ? '← Все уроки' : '← All Lessons'}
+                  </button>
+                </div>
+
+                <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/65 dark:bg-white/[0.04] p-3.5 space-y-2">
+                  <div className="text-[11px] font-medium text-[#5B4FE0] dark:text-[#CBB7FF]">
+                    {activeLesson.bookSource[language]}
+                  </div>
+                  <h3 className="text-sm font-bold">{activeLesson.title[language]}</h3>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                    {activeLesson.summary[language]}
+                  </p>
+                </div>
+
+                {/* Key Theory Points */}
+                <ul className="space-y-1.5">
+                  {activeLesson.keyPoints[language].map((pt, i) => (
+                    <li
+                      key={i}
+                      className="flex items-start gap-2 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed bg-zinc-50/70 dark:bg-white/[0.03] p-2.5 rounded-xl border border-zinc-200/70 dark:border-white/[0.06]"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF] text-[10px] font-mono font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        {i + 1}
+                      </span>
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Interactive Practice Card */}
+                {session.completed ? (
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-2.5">
+                    <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>
+                        {language === 'ru'
+                          ? 'Урок успешно пройден!'
+                          : 'Lesson Completed!'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {nextLesson && (
+                        <button
+                          type="button"
+                          onClick={() => onStartLesson(nextLesson)}
+                          className="btn-editorial-primary col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold"
+                        >
+                          <span>
+                            {language === 'ru' ? 'Следующий урок' : 'Next Lesson'}
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onRestartSession}
+                        className="py-2 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-white/[0.12]"
+                      >
+                        {language === 'ru' ? 'Повторить' : 'Repeat'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onAnalyzeCurrentPosition}
+                        className="py-2 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-white/[0.12]"
+                      >
+                        Stockfish
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-black/30 p-3.5 space-y-2.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      {language === 'ru' ? 'Практика на доске' : 'Board Practice'}
+                    </div>
+                    <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                      {activeLesson.practicePrompt[language]}
+                    </p>
+                    {session.wrongMoveFlash && (
+                      <div className="text-xs text-rose-500 font-medium">
+                        {language === 'ru'
+                          ? `Ход ${session.wrongMoveFlash} не подходит — попробуйте ещё раз.`
+                          : `${session.wrongMoveFlash} is not right — try again.`}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={onRequestHint}
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        <span>{language === 'ru' ? 'Подсказка' : 'Hint'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onRestartSession}
+                        className="flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-white/[0.1]"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>{language === 'ru' ? 'Сначала' : 'Reset'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Lessons Catalog List */
+              filteredLessons.map((lesson) => {
+                const isDone = solvedIds.includes(lesson.id);
+                return (
+                  <button
+                    key={lesson.id}
+                    type="button"
+                    onClick={() => onStartLesson(lesson)}
+                    className="w-full text-left rounded-2xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 p-3.5 space-y-1.5 transition"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          DIFF_BADGE_CLASS[lesson.difficulty]
+                        }`}
+                      >
+                        {DIFF_LABELS[lesson.difficulty][language]}
+                      </span>
+                      {isDone && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {language === 'ru' ? 'Пройдено' : 'Done'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-sm font-bold">{lesson.title[language]}</div>
+                    <div className="text-[11px] text-[#5B4FE0] dark:text-[#CBB7FF]">
+                      {lesson.bookSource[language]}
+                    </div>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                      {lesson.summary[language]}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};

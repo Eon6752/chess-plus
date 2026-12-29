@@ -6,6 +6,7 @@ import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
+import { LearnPanel, LearnSessionState } from './components/LearnPanel';
 import { LeftSidebar, MobileBottomNav } from './components/LeftSidebar';
 import { MobileBottomDock, MobileTopRibbon } from './components/MobileWorkspaceControls';
 import { ModeRulesModal } from './components/ModeRulesModal';
@@ -23,6 +24,11 @@ import {
   isPremiumAvatar,
 } from './constants/avatars';
 import { BOT_PROFILES, GAME_MODES } from './constants/catalog';
+import {
+  CHESS_PUZZLES,
+  ChessLesson,
+  ChessPuzzle,
+} from './constants/learnCatalog';
 import { OpeningBranch, OpeningFamily } from './constants/openings';
 import {
   BOARD_THEMES,
@@ -419,6 +425,17 @@ export const App: React.FC = () => {
   const [masteredBranchIds, setMasteredBranchIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('chessplus_mastered_openings');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [learnSubMode, setLearnSubMode] = useState<'puzzles' | 'lessons'>('puzzles');
+  const [learnSession, setLearnSession] = useState<LearnSessionState | null>(null);
+  const [solvedLearnIds, setSolvedLearnIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('chessplus_solved_learn');
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -1203,7 +1220,13 @@ export const App: React.FC = () => {
         (openingSubMode === 'explorer' ||
           (trainerSession !== null &&
             !trainerSession.completed &&
-            viewedGame.turn() === trainerSession.side)));
+            viewedGame.turn() === trainerSession.side))) ||
+      (activeTab === 'learn' &&
+        !isOnlineMatch &&
+        !viewedGame.isGameOver() &&
+        learnSession !== null &&
+        !learnSession.completed &&
+        viewedGame.turn() === learnSession.side);
 
     if (allowMakingMove) {
       const moves = viewedGame.moves({ verbose: true });
@@ -1528,6 +1551,25 @@ export const App: React.FC = () => {
 
   const displayedArrows = useMemo(() => {
     if (
+      activeTab === 'learn' &&
+      learnSession &&
+      learnSession.showHintArrow &&
+      !learnSession.completed
+    ) {
+      const expectedSan = learnSession.solution[learnSession.currentPly];
+      if (expectedSan) {
+        try {
+          const g = new Chess(viewedFen);
+          const m = g.move(expectedSan);
+          if (m) {
+            return [{ from: m.from, to: m.to, color: 'engine' as const }, ...userArrows];
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (
       activeTab === 'openings' &&
       openingSubMode === 'trainer' &&
       trainerSession &&
@@ -1564,6 +1606,7 @@ export const App: React.FC = () => {
     return userArrows;
   }, [
     activeTab,
+    learnSession,
     openingSubMode,
     trainerSession,
     viewedFen,
@@ -1950,10 +1993,69 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const markLearnSolved = useCallback((itemId: string) => {
+    setSolvedLearnIds((prev) => {
+      if (prev.includes(itemId)) return prev;
+      const next = [...prev, itemId];
+      try {
+        localStorage.setItem('chessplus_solved_learn', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   const handlePlayMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (activeTab === 'analysis') {
         return commitAnalysisMove(from, to, promotion);
+      }
+      if (activeTab === 'learn' && learnSession) {
+        if (learnSession.completed) return false;
+        const expectedSan = learnSession.solution[learnSession.currentPly];
+        if (!expectedSan) return false;
+        try {
+          const g = new Chess(viewedFen);
+          const attempt = g.move({ from, to, promotion: promotion || 'q' });
+          if (!attempt) return false;
+          const isLastAndMate =
+            learnSession.currentPly === learnSession.solution.length - 1 &&
+            g.isCheckmate();
+          if (attempt.san !== expectedSan && !isLastAndMate) {
+            soundEngine.play('illegal');
+            setLearnSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    mistakes: prev.mistakes + 1,
+                    wrongMoveFlash: attempt.san,
+                  }
+                : null
+            );
+            return false;
+          }
+          const ok = commitAnalysisMove(from, to, promotion);
+          if (ok) {
+            const nextPly = learnSession.currentPly + 1;
+            const done = nextPly >= learnSession.solution.length || isLastAndMate;
+            if (done) markLearnSolved(learnSession.itemId);
+            setLearnSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    currentPly: nextPly,
+                    wrongMoveFlash: null,
+                    showHintArrow: false,
+                    completed: done,
+                  }
+                : null
+            );
+          }
+          return ok;
+        } catch {
+          return false;
+        }
       }
       if (activeTab === 'openings') {
         if (openingSubMode === 'trainer' && trainerSession) {
@@ -2010,6 +2112,8 @@ export const App: React.FC = () => {
     },
     [
       activeTab,
+      learnSession,
+      markLearnSolved,
       openingSubMode,
       trainerSession,
       viewedFen,
@@ -2095,6 +2199,109 @@ export const App: React.FC = () => {
     commitAnalysisMove,
     markBranchMastered,
   ]);
+
+  const handleStartPuzzle = useCallback((puzzle: ChessPuzzle) => {
+    setActiveOnlineGame(null);
+    setSelectedModeId('standard');
+    setStartFen(puzzle.fen);
+    setIsCustomStartPosition(true);
+    setSerializedMoves([]);
+    setFensByPly([puzzle.fen]);
+    setActivePly(0);
+    setResignedSide(null);
+    setOrientation(puzzle.playerColor);
+    setUserArrows([]);
+    setHighlights([]);
+    setLearnSubMode('puzzles');
+    setLearnSession({
+      kind: 'puzzle',
+      itemId: puzzle.id,
+      fen: puzzle.fen,
+      side: puzzle.playerColor,
+      solution: puzzle.solution,
+      currentPly: 0,
+      mistakes: 0,
+      wrongMoveFlash: null,
+      showHintArrow: false,
+      completed: false,
+    });
+  }, []);
+
+  const handleStartLesson = useCallback((lesson: ChessLesson) => {
+    setActiveOnlineGame(null);
+    setSelectedModeId('standard');
+    setStartFen(lesson.fen);
+    setIsCustomStartPosition(true);
+    setSerializedMoves([]);
+    setFensByPly([lesson.fen]);
+    setActivePly(0);
+    setResignedSide(null);
+    setOrientation(lesson.playerColor);
+    setUserArrows([]);
+    setHighlights([]);
+    setLearnSubMode('lessons');
+    setLearnSession({
+      kind: 'lesson',
+      itemId: lesson.id,
+      fen: lesson.fen,
+      side: lesson.playerColor,
+      solution: lesson.solution,
+      currentPly: 0,
+      mistakes: 0,
+      wrongMoveFlash: null,
+      showHintArrow: false,
+      completed: false,
+    });
+  }, []);
+
+  // Auto-load first unsolved puzzle when opening Learn -> Puzzles
+  useEffect(() => {
+    if (activeTab !== 'learn' || learnSubMode !== 'puzzles') return;
+    if (learnSession && learnSession.kind === 'puzzle') return;
+    const firstUnsolved =
+      CHESS_PUZZLES.find((p) => !solvedLearnIds.includes(p.id)) || CHESS_PUZZLES[0];
+    if (firstUnsolved) {
+      handleStartPuzzle(firstUnsolved);
+    }
+  }, [activeTab, learnSubMode, learnSession, solvedLearnIds, handleStartPuzzle]);
+
+  // Learn Mode: automatically play opponent's defensive replies in multi-move puzzles & lessons
+  useEffect(() => {
+    if (activeTab !== 'learn' || !learnSession || learnSession.completed) return;
+    const turnNow = parsePseudoFen(viewedFen).turn;
+    if (turnNow === learnSession.side) return;
+    const nextSan = learnSession.solution[learnSession.currentPly];
+    if (!nextSan) return;
+
+    const timer = window.setTimeout(() => {
+      try {
+        const g = new Chess(viewedFen);
+        const m = g.move(nextSan);
+        if (!m) return;
+        const ok = commitAnalysisMove(m.from, m.to, m.promotion as PieceRole | undefined);
+        if (ok) {
+          const nextPly = learnSession.currentPly + 1;
+          const done = nextPly >= learnSession.solution.length;
+          if (done) markLearnSolved(learnSession.itemId);
+          setLearnSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  currentPly: nextPly,
+                  wrongMoveFlash: null,
+                  showHintArrow: false,
+                  completed: done,
+                }
+              : null
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }, 360);
+
+    return () => window.clearTimeout(timer);
+  }, [activeTab, learnSession, viewedFen, commitAnalysisMove, markLearnSolved]);
 
   const handleStartOpeningDrill = useCallback(
     (family: OpeningFamily, branch: OpeningBranch) => {
@@ -3569,8 +3776,53 @@ export const App: React.FC = () => {
             </div>
           </main>
 
-          {/* Desktop Right Panel / Opening Explorer & Trainer */}
-          {activeTab === 'openings' ? (
+          {/* Desktop Right Panel / Opening Explorer / Learn Panel */}
+          {activeTab === 'learn' ? (
+            <LearnPanel
+              language={language}
+              subMode={learnSubMode}
+              onChangeSubMode={(mode) => {
+                setLearnSubMode(mode);
+                if (mode === 'lessons') {
+                  setLearnSession(null);
+                }
+              }}
+              session={learnSession}
+              solvedIds={solvedLearnIds}
+              onStartPuzzle={handleStartPuzzle}
+              onStartLesson={handleStartLesson}
+              onRequestHint={() =>
+                setLearnSession((prev) =>
+                  prev ? { ...prev, showHintArrow: true } : null
+                )
+              }
+              onRestartSession={() => {
+                if (!learnSession) return;
+                setStartFen(learnSession.fen);
+                setSerializedMoves([]);
+                setFensByPly([learnSession.fen]);
+                setActivePly(0);
+                setLearnSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        currentPly: 0,
+                        mistakes: 0,
+                        wrongMoveFlash: null,
+                        showHintArrow: false,
+                        completed: false,
+                      }
+                    : null
+                );
+              }}
+              onExitLesson={() => setLearnSession(null)}
+              onAnalyzeCurrentPosition={() => {
+                setAnalysisMode('live');
+                setShowEvalBar(true);
+                setActiveTab('analysis');
+              }}
+            />
+          ) : activeTab === 'openings' ? (
             <OpeningExplorerPanel
               language={language}
               subMode={openingSubMode}

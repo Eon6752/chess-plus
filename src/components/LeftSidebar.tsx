@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Coins,
   Globe,
+  GraduationCap,
   Home,
   Palette,
   SlidersHorizontal,
@@ -74,6 +75,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     activeTab === 'online' ||
     activeTab === 'analysis' ||
     activeTab === 'openings' ||
+    activeTab === 'learn' ||
     activeTab === 'editor';
 
   const playSubItems: {
@@ -122,6 +124,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       label: language === 'ru' ? 'База и дебюты' : 'Opening Explorer',
       desc: language === 'ru' ? 'База партий и тренажёр веток' : 'Database & branch trainer',
       icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      key: 'learn',
+      id: 'learn',
+      label: language === 'ru' ? 'Уроки и пазлы' : 'Lessons & Puzzles',
+      desc: language === 'ru' ? 'Книги, тактика и эндшпиль' : 'Books, tactics & endgames',
+      icon: <GraduationCap className="w-4 h-4" />,
     },
     {
       key: 'editor',

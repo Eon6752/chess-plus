@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Globe,
+  GraduationCap,
   HelpCircle,
   SlidersHorizontal,
   Swords,
@@ -156,8 +157,19 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <ArrowRight className="w-4 h-4 text-zinc-400 shrink-0" />
               </button>
 
-              {/* Compact Row: Opening DB + Analysis + Editor */}
-              <div className="grid grid-cols-3 gap-2">
+              {/* Compact Row: Puzzles/Lessons + Opening DB + Analysis + Editor */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('learn')}
+                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                >
+                  <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+                  <span className="text-xs font-semibold truncate">
+                    {language === 'ru' ? 'Уроки и пазлы' : 'Learn'}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => onNavigate('openings')}
