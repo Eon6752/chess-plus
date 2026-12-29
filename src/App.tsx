@@ -417,7 +417,8 @@ export const App: React.FC = () => {
   const [showBestMoveArrow, setShowBestMoveArrow] = useState<boolean>(true);
   const [analysisMode, setAnalysisMode] = useState<'live' | 'review'>('live');
   const [isLiveEvaluating, setIsLiveEvaluating] = useState<boolean>(false);
-  const [constructorMode, setConstructorMode] = useState<'bot' | 'friend'>('bot');
+  const [constructorMode, setConstructorMode] = useState<'bot' | 'coach' | 'friend'>('bot');
+  const [coachElo, setCoachElo] = useState<number>(1500);
   const [autoFlipLocal2P, setAutoFlipLocal2P] = useState<boolean>(true);
   const [local2PShowEval, setLocal2PShowEval] = useState<boolean>(false);
   const [queuedPremove, setQueuedPremove] = useState<{ from: string; to: string } | null>(null);
@@ -2840,8 +2841,19 @@ export const App: React.FC = () => {
       return () => window.clearTimeout(timer);
     }
 
-    // 3. Stockfish WASM Bots (Standard & Chess960)
-    const sfConfig = STOCKFISH_BOT_CONFIG[selectedBot.id];
+    // 3. Stockfish WASM Bots (Standard & Chess960) — including Evil Levy Coach with custom ELO!
+    const getCoachSfConfig = (elo: number) => {
+      if (elo <= 900) return { skillLevel: 0, contempt: 0, depth: 3 };
+      if (elo <= 1300) return { skillLevel: 3, contempt: 5, depth: 5 };
+      if (elo <= 1600) return { skillLevel: 6, contempt: 10, depth: 6 };
+      if (elo <= 1900) return { skillLevel: 10, contempt: 15, depth: 8 };
+      if (elo <= 2200) return { skillLevel: 14, contempt: 18, depth: 10 };
+      return { skillLevel: 18, contempt: 20, movetimeMs: 650 };
+    };
+    const sfConfig =
+      selectedBot.id === 'coach-evil-levy'
+        ? getCoachSfConfig(coachElo)
+        : STOCKFISH_BOT_CONFIG[selectedBot.id];
     if (sfConfig && sfBotRef.current) {
       const reqId = ++botReqIdRef.current;
       sfBotRef.current
@@ -3252,6 +3264,9 @@ export const App: React.FC = () => {
     setActiveOnlineGame(null);
     setSelectedBotId(botId);
     setSelectedModeId(modeId);
+    if (botId === 'coach-evil-levy') {
+      setCoachEnabled(true);
+    }
     const baseFen =
       modeId === 'chess960' ? generateChess960Fen() : STANDARD_START_FEN;
     bossSideQueenStartSquaresRef.current = extractBossSideQueenStartSquares(
@@ -3429,10 +3444,14 @@ export const App: React.FC = () => {
   const isStudyBoardTab = activeTab === 'learn' || activeTab === 'openings';
   const boardContainerWidthClass = isEditorMode
     ? 'max-w-[min(94vw,calc(100dvh-335px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
-    : isStudyBoardTab
-    ? 'max-w-[min(94vw,calc(62dvh-124px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : activeTab === 'learn'
+    ? 'max-w-[min(92vw,calc(66dvh-132px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : activeTab === 'openings'
+    ? 'max-w-[min(92vw,calc(62dvh-148px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'analysis'
     ? 'max-w-[min(95vw,calc(100dvh-320px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    : activeTab === 'play' && coachEnabled && !isOnlineMatch
+    ? 'max-w-[min(92vw,calc(100dvh-360px))] lg:max-w-[min(calc(100dvh-215px),600px)]'
     : 'max-w-[min(95vw,calc(100dvh-285px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
 
   return (
@@ -3763,30 +3782,113 @@ export const App: React.FC = () => {
                 )}
               </div>
 
-              {/* Mobile Horizontal Move Ribbon */}
-              <MobileTopRibbon
-                activeTab={activeTab}
-                language={language}
-                t={t}
-                isOnlineMatch={isOnlineMatch}
-                moveHistory={displayedMoveHistory}
-                activePly={activePly}
-                onStepToPly={setActivePly}
-                selectedBot={selectedBot}
-                playerColor={playerColor}
-                onChangePlayerColor={(col) =>
-                  startFreshLocalGame(
-                    isCustomStartPosition ? startFen : STANDARD_START_FEN,
-                    col,
-                    isCustomStartPosition
-                  )
-                }
-                onSelectTab={setActiveTab}
-                isAnalyzing={isAnalyzing}
-                analysisProgress={analysisProgress}
-                liveEval={instantCachedEval}
-                gameReview={activeGameReview}
-              />
+              {/* Mobile Horizontal Move Ribbon (hidden in Learn/Puzzles so board gets full height) */}
+              {activeTab !== 'learn' && (
+                <MobileTopRibbon
+                  activeTab={activeTab}
+                  language={language}
+                  t={t}
+                  isOnlineMatch={isOnlineMatch}
+                  moveHistory={displayedMoveHistory}
+                  activePly={activePly}
+                  onStepToPly={setActivePly}
+                  selectedBot={selectedBot}
+                  playerColor={playerColor}
+                  onChangePlayerColor={(col) =>
+                    startFreshLocalGame(
+                      isCustomStartPosition ? startFen : STANDARD_START_FEN,
+                      col,
+                      isCustomStartPosition
+                    )
+                  }
+                  onSelectTab={setActiveTab}
+                  isAnalyzing={isAnalyzing}
+                  analysisProgress={analysisProgress}
+                  liveEval={instantCachedEval}
+                  gameReview={activeGameReview}
+                />
+              )}
+
+              {/* Evil Levy Live Coach Commentary Banner (visible on BOTH mobile & desktop!) */}
+              {activeTab === 'play' && coachEnabled && !isOnlineMatch && (
+                <div className="rounded-2xl border border-rose-500/25 dark:border-rose-400/20 bg-white/95 dark:bg-[#101118]/95 px-2.5 py-2 shadow-sm flex items-start gap-2.5">
+                  <img
+                    src="./icons/coach-evil-levy.jpg"
+                    alt="Evil Levy"
+                    className="w-9 h-9 rounded-xl object-cover ring-1 ring-rose-500/40 shrink-0 mt-0.5"
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-zinc-900 dark:text-zinc-100">
+                          Evil Levy
+                          {selectedBot.id === 'coach-evil-levy' ? ` (${coachElo})` : ''}
+                        </span>
+                        {coachThinking ? (
+                          <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400 animate-pulse">
+                            {language === 'ru' ? 'Оцениваю ход…' : 'Analyzing…'}
+                          </span>
+                        ) : coachFeedback ? (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                              coachFeedback.verdict === 'best'
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                : coachFeedback.verdict === 'good'
+                                ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                                : coachFeedback.verdict === 'inaccuracy'
+                                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                                : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {coachFeedback.playedSan} •{' '}
+                            {coachFeedback.verdict === 'best'
+                              ? language === 'ru'
+                                ? 'Сильнейший'
+                                : 'Best'
+                              : coachFeedback.verdict === 'good'
+                              ? language === 'ru'
+                                ? 'Хорошо'
+                                : 'Good'
+                              : coachFeedback.verdict === 'inaccuracy'
+                              ? language === 'ru'
+                                ? 'Неточность'
+                                : 'Inaccuracy'
+                              : coachFeedback.verdict === 'mistake'
+                              ? language === 'ru'
+                                ? 'Ошибка'
+                                : 'Mistake'
+                              : language === 'ru'
+                              ? 'Зевок!'
+                              : 'Blunder!'}
+                          </span>
+                        ) : null}
+                      </div>
+                      {coachFeedback?.bestMoveFrom && coachFeedback?.bestMoveTo && (
+                        <button
+                          type="button"
+                          onClick={() => setShowCoachArrow((v) => !v)}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border transition ${
+                            showCoachArrow
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                              : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400'
+                          }`}
+                        >
+                          {language === 'ru'
+                            ? `Лучший: ${coachFeedback.bestMoveSan}`
+                            : `Best: ${coachFeedback.bestMoveSan}`}
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-zinc-700 dark:text-zinc-300 leading-snug line-clamp-2">
+                      {coachFeedback
+                        ? `${coachFeedback.comment[language]} ${coachFeedback.plan[language]}`
+                        : language === 'ru'
+                        ? 'Делай ход — я оценю каждое твоё решение и подскажу лучший план!'
+                        : 'Make your move — I’ll grade every move and guide your strategic plan!'}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* Top Player Strip */}
               <div
@@ -4348,6 +4450,8 @@ export const App: React.FC = () => {
             onShowModeRules={setRulesModalModeId}
             constructorMode={constructorMode}
             onChangeConstructorMode={setConstructorMode}
+            coachElo={coachElo}
+            onChangeCoachElo={setCoachElo}
             autoFlipLocal2P={autoFlipLocal2P}
             onToggleAutoFlipLocal2P={() => setAutoFlipLocal2P((v) => !v)}
             local2PShowEval={local2PShowEval}

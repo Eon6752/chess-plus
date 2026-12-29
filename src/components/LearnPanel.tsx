@@ -8,6 +8,7 @@ import {
   Lightbulb,
   Puzzle,
   RotateCcw,
+  Shuffle,
 } from 'lucide-react';
 import {
   CHESS_LESSONS,
@@ -77,7 +78,24 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
   const [diffFilter, setDiffFilter] = useState<'all' | LearnDifficulty>('all');
   const [themeFilter, setThemeFilter] = useState<'all' | LearnThemeKey>('all');
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
-  const [visibleCount, setVisibleCount] = useState<number>(40);
+
+  const pickRandomPuzzle = (
+    nextDiff: 'all' | LearnDifficulty,
+    nextTheme: 'all' | LearnThemeKey,
+    excludeId?: string | null
+  ): ChessPuzzle | null => {
+    const pool = puzzles.filter((p) => {
+      if (nextDiff !== 'all' && p.difficulty !== nextDiff) return false;
+      if (nextTheme !== 'all' && p.themeKey !== nextTheme) return false;
+      return true;
+    });
+    const base = pool.length > 0 ? pool : puzzles;
+    if (base.length === 0) return null;
+    const withoutCurrent = base.length > 1 ? base.filter((p) => p.id !== excludeId) : base;
+    const unsolved = withoutCurrent.filter((p) => !solvedIds.includes(p.id));
+    const source = unsolved.length > 0 ? unsolved : withoutCurrent;
+    return source[Math.floor(Math.random() * source.length)] || base[0];
+  };
 
   const filteredPuzzles = useMemo(
     () =>
@@ -92,12 +110,9 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
   const handlePracticeLessonTheme = (themeKey: LearnThemeKey) => {
     setDiffFilter('all');
     setThemeFilter(themeKey);
-    setVisibleCount(40);
     onChangeSubMode('puzzles');
-    const first =
-      puzzles.find((p) => p.themeKey === themeKey && !solvedIds.includes(p.id)) ||
-      puzzles.find((p) => p.themeKey === themeKey);
-    if (first) onStartPuzzle(first);
+    const chosen = pickRandomPuzzle('all', themeKey, session?.itemId);
+    if (chosen) onStartPuzzle(chosen);
   };
 
   const filteredLessons = useMemo(
@@ -120,18 +135,14 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
 
   const nextPuzzle = useMemo(() => {
     const pool = filteredPuzzles.length > 0 ? filteredPuzzles : puzzles;
-    if (!activePuzzle) {
-      return pool.find((p) => !solvedIds.includes(p.id)) || pool[0];
-    }
-    const idx = pool.findIndex((p) => p.id === activePuzzle.id);
-    // Prefer next unsolved puzzle after current index, wrapping around
-    for (let step = 1; step <= pool.length; step++) {
-      const candidate = pool[(Math.max(0, idx) + step) % pool.length];
-      if (candidate.id !== activePuzzle.id && !solvedIds.includes(candidate.id)) {
-        return candidate;
-      }
-    }
-    return pool[(Math.max(0, idx) + 1) % pool.length] || pool[0];
+    if (pool.length === 0) return puzzles[0];
+    const withoutCurrent =
+      activePuzzle && pool.length > 1
+        ? pool.filter((p) => p.id !== activePuzzle.id)
+        : pool;
+    const unsolved = withoutCurrent.filter((p) => !solvedIds.includes(p.id));
+    const source = unsolved.length > 0 ? unsolved : withoutCurrent;
+    return source[Math.floor(Math.random() * source.length)] || pool[0];
   }, [activePuzzle, filteredPuzzles, puzzles, solvedIds]);
 
   // Auto-advance immediately to the next puzzle when solved correctly!
@@ -179,8 +190,8 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
   }, [puzzles]);
 
   return (
-    <section className="flex w-full max-h-[38dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
-      <div className="flex flex-col h-full p-4 gap-3 overflow-hidden">
+    <section className="flex w-full max-h-[34dvh] lg:max-h-none lg:flex-none lg:w-[395px] xl:w-[425px] lg:shrink-0 border-t lg:border-t-0 lg:border-l border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 flex-col lg:h-full overflow-hidden">
+      <div className="flex flex-col h-full p-2.5 sm:p-4 gap-2 sm:gap-3 overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between gap-2 shrink-0">
           <div>
@@ -259,7 +270,13 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                 <button
                   key={lvl}
                   type="button"
-                  onClick={() => setDiffFilter(lvl)}
+                  onClick={() => {
+                    setDiffFilter(lvl);
+                    if (subMode === 'puzzles') {
+                      const next = pickRandomPuzzle(lvl, themeFilter, activePuzzle?.id);
+                      if (next) onStartPuzzle(next);
+                    }
+                  }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
                     diffFilter === lvl
                       ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A]'
@@ -281,7 +298,8 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                   type="button"
                   onClick={() => {
                     setThemeFilter('all');
-                    setVisibleCount(40);
+                    const next = pickRandomPuzzle(diffFilter, 'all', activePuzzle?.id);
+                    if (next) onStartPuzzle(next);
                   }}
                   className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
                     themeFilter === 'all'
@@ -299,7 +317,8 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                       type="button"
                       onClick={() => {
                         setThemeFilter(t.key);
-                        setVisibleCount(40);
+                        const next = pickRandomPuzzle(diffFilter, t.key, activePuzzle?.id);
+                        if (next) onStartPuzzle(next);
                       }}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
                         themeFilter === t.key
@@ -316,12 +335,12 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
           </div>
         )}
 
-        {/* ================= PUZZLES VIEW ================= */}
+        {/* ================= PUZZLES VIEW (RANDOM BY THEME) ================= */}
         {subMode === 'puzzles' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          <div className="flex flex-col gap-2">
             {/* Active Puzzle Workspace Card */}
             {activePuzzle && session && (
-              <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/65 dark:bg-white/[0.04] p-3.5 space-y-2.5 shrink-0">
+              <div className="rounded-2xl border border-indigo-500/20 dark:border-white/[0.1] bg-[#EFEDFC]/65 dark:bg-white/[0.04] p-3 space-y-2 shrink-0">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5">
                     <span
@@ -340,21 +359,18 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                   </span>
                 </div>
 
-                <div>
-                  <div className="text-sm font-bold">
-                    {activePuzzle.title[language]}
-                  </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                    {activePuzzle.bookSource[language]}
-                  </div>
-                </div>
-
                 {session.completed ? (
-                  <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/30 p-2.5 space-y-1.5">
+                  <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/30 p-2 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
-                        {language === 'ru' ? 'Задача решена!' : 'Puzzle Solved!'}
+                        {language === 'ru'
+                          ? autoAdvance
+                            ? 'Задача решена! Загружаю следующую…'
+                            : 'Задача решена!'
+                          : autoAdvance
+                          ? 'Solved! Loading next…'
+                          : 'Puzzle Solved!'}
                       </span>
                     </div>
                     <p className="text-[11px] text-zinc-700 dark:text-zinc-300 leading-relaxed">
@@ -362,7 +378,7 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                     </p>
                   </div>
                 ) : session.wrongMoveFlash ? (
-                  <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-2.5 space-y-1 text-xs text-rose-600 dark:text-rose-300">
+                  <div className="rounded-xl bg-rose-500/12 border border-rose-500/30 p-2 space-y-0.5 text-xs text-rose-600 dark:text-rose-300">
                     <div>
                       {language === 'ru'
                         ? `Ход ${session.wrongMoveFlash} не решает задачу.`
@@ -370,43 +386,38 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                     </div>
                     <div className="text-[11px] opacity-90">
                       {language === 'ru'
-                        ? `Совет тренера: проверьте форсированные ходы (шахи, взятия) по теме «${activePuzzle.theme.ru}».`
-                        : `Coach tip: look for forcing moves (checks, captures) around "${activePuzzle.theme.en}".`}
+                        ? `Совет: проверьте форсированные шахи и взятия по теме «${activePuzzle.theme.ru}».`
+                        : `Tip: check forcing moves around "${activePuzzle.theme.en}".`}
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
-                    <p className="text-xs text-zinc-700 dark:text-zinc-300 font-medium">
-                      {activePuzzle.prompt[language]}
-                    </p>
-                    <p className="text-[11px] text-[#5B4FE0] dark:text-[#CBB7FF] leading-snug">
-                      {language === 'ru'
-                        ? `План тренера: ищите идею «${activePuzzle.theme.ru}» — начните с проверки всех шахов и нападений.`
-                        : `Coach plan: look for the "${activePuzzle.theme.en}" motif — check forcing checks and attacks first.`}
-                    </p>
-                  </div>
+                  <p className="text-xs text-zinc-800 dark:text-zinc-200 font-medium leading-snug">
+                    {activePuzzle.prompt[language]}
+                  </p>
                 )}
 
-                <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-                  {session.completed ? (
-                    <button
-                      type="button"
-                      onClick={() => onStartPuzzle(nextPuzzle)}
-                      className="btn-editorial-primary col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold"
-                    >
-                      <span>{language === 'ru' ? 'Следующий' : 'Next Puzzle'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={onRequestHint}
-                      className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition"
-                    >
-                      <Lightbulb className="w-3.5 h-3.5" />
-                      <span>{language === 'ru' ? 'Подсказка' : 'Hint'}</span>
-                    </button>
-                  )}
+                <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={onRequestHint}
+                    disabled={session.completed}
+                    className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 disabled:opacity-40 transition"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    <span>{language === 'ru' ? 'Подсказка' : 'Hint'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = pickRandomPuzzle(diffFilter, themeFilter, activePuzzle.id);
+                      if (next) onStartPuzzle(next);
+                    }}
+                    title={language === 'ru' ? 'Случайная задача' : 'Next Random Puzzle'}
+                    className="btn-editorial-primary flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                  </button>
 
                   <div className="grid grid-cols-2 gap-1">
                     <button
@@ -430,62 +441,11 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
               </div>
             )}
 
-            {/* Scrollable Puzzle List (paginated for 1,150+ items) */}
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
-              {filteredPuzzles.slice(0, visibleCount).map((puz) => {
-                const isActive = activePuzzle?.id === puz.id;
-                const isSolved = solvedIds.includes(puz.id);
-                return (
-                  <button
-                    key={puz.id}
-                    type="button"
-                    onClick={() => onStartPuzzle(puz)}
-                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border text-left transition ${
-                      isActive
-                        ? 'border-[#5B4FE0]/65 dark:border-[#CBB7FF]/50 bg-[#EFEDFC]/70 dark:bg-white/[0.07]'
-                        : 'border-zinc-200 dark:border-white/[0.07] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] font-bold text-[#5B4FE0] dark:text-[#CBB7FF]">
-                          {puz.rating}
-                        </span>
-                        <span className="text-xs font-semibold truncate">
-                          {puz.title[language]}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                        {puz.theme[language]}
-                      </div>
-                    </div>
-
-                    {isSolved ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    ) : (
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                          DIFF_BADGE_CLASS[puz.difficulty]
-                        }`}
-                      >
-                        {DIFF_LABELS[puz.difficulty][language]}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-              {filteredPuzzles.length > visibleCount && (
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((c) => c + 50)}
-                  className="w-full py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-white/[0.1] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition"
-                >
-                  {language === 'ru'
-                    ? `Показать ещё (${filteredPuzzles.length - visibleCount} осталось)`
-                    : `Load more (${filteredPuzzles.length - visibleCount} left)`}
-                </button>
-              )}
-            </div>
+            <p className="hidden lg:block text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed px-1">
+              {language === 'ru'
+                ? `В выбранной подборке доступно ${filteredPuzzles.length} проверенных задач. Выбирайте тему или сложность выше — задачи подаются случайно без повторов.`
+                : `${filteredPuzzles.length} verified puzzles in this filter. Pick any theme or difficulty above for randomized training.`}
+            </p>
           </div>
         )}
 

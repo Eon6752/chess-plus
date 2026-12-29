@@ -113,8 +113,10 @@ interface RightPanelProps {
   selectedModeId: GameModeId;
   onSelectMode: (modeId: GameModeId) => void;
   onShowModeRules: (modeId: GameModeId) => void;
-  constructorMode: 'bot' | 'friend';
-  onChangeConstructorMode: (mode: 'bot' | 'friend') => void;
+  constructorMode: 'bot' | 'coach' | 'friend';
+  onChangeConstructorMode: (mode: 'bot' | 'coach' | 'friend') => void;
+  coachElo: number;
+  onChangeCoachElo: (elo: number) => void;
   autoFlipLocal2P: boolean;
   onToggleAutoFlipLocal2P: () => void;
   local2PShowEval: boolean;
@@ -213,6 +215,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onShowModeRules,
   constructorMode,
   onChangeConstructorMode,
+  coachElo,
+  onChangeCoachElo,
   autoFlipLocal2P,
   onToggleAutoFlipLocal2P,
   local2PShowEval,
@@ -224,7 +228,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onShowCoachArrow,
   onStartConstructedMatch,
 }) => {
-  const aiBots = BOT_PROFILES.filter((b) => b.styleTag !== 'human');
+  const aiBots = BOT_PROFILES.filter(
+    (b) => b.styleTag !== 'human' && b.id !== 'coach-evil-levy'
+  );
   const [copiedFen, setCopiedFen] = useState(false);
   const [fenDraft, setFenDraft] = useState(editorFen);
   const [fenInputError, setFenInputError] = useState(false);
@@ -1410,18 +1416,22 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   ? language === 'ru'
                     ? 'Выберите бота, режим и цвет, затем нажмите «Играть»'
                     : 'Choose a bot, mode, and side, then press Play'
+                  : constructorMode === 'coach'
+                  ? language === 'ru'
+                    ? 'Evil Levy играет на выбранном рейтинге и разбирает каждый ваш ход'
+                    : 'Evil Levy plays at your chosen ELO and coaches every move'
                   : language === 'ru'
                   ? 'Локальная игра вдвоём на одном устройстве'
                   : 'Local Pass & Play match on one screen'}
               </p>
             </div>
 
-            {/* 2-Tab Switcher: With Bot vs With Friend (2P) */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
+            {/* 3-Tab Switcher: With Bot vs With Coach (Evil Levy) vs With Friend (2P) */}
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-white/[0.05] shrink-0">
               <button
                 type="button"
                 onClick={() => onChangeConstructorMode('bot')}
-                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
                   constructorMode === 'bot'
                     ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
@@ -1431,14 +1441,25 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onChangeConstructorMode('coach')}
+                className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                  constructorMode === 'coach'
+                    ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                {language === 'ru' ? 'С тренером' : 'Vs Coach'}
+              </button>
+              <button
+                type="button"
                 onClick={() => onChangeConstructorMode('friend')}
-                className={`py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
                   constructorMode === 'friend'
                     ? 'bg-white dark:bg-[#161822] text-zinc-900 dark:text-zinc-100 shadow-xs'
                     : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
                 }`}
               >
-                {language === 'ru' ? 'С другом (2P)' : 'With Friend (2P)'}
+                {language === 'ru' ? 'С другом' : 'Friend 2P'}
               </button>
             </div>
 
@@ -1532,6 +1553,63 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   </div>
                 </div>
               </>
+            ) : constructorMode === 'coach' ? (
+              /* Dedicated Play with Coach (Evil Levy) Card + ELO Picker */
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-rose-500/30 dark:border-rose-400/25 bg-gradient-to-br from-rose-500/10 via-[#EFEDFC]/70 to-indigo-500/10 dark:from-rose-500/12 dark:via-white/[0.04] dark:to-violet-500/10 p-3.5 space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src="./icons/coach-evil-levy.jpg"
+                      alt="Evil Levy"
+                      className="w-14 h-14 rounded-2xl object-cover ring-2 ring-rose-500/40 shrink-0 shadow-md"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold">Evil Levy</span>
+                        <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-300">
+                          {coachElo} ELO
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-300 mt-0.5 leading-snug">
+                        {language === 'ru'
+                          ? 'Тренер в реальном времени: оценивает каждый ход, показывает промахи и план игры.'
+                          : 'Live chess coach: grades every move, spots blunders, and explains the plan.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selectable Coach ELO Strength */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                    <span>
+                      {language === 'ru' ? 'Рейтинг игры тренера' : 'Coach Playing ELO'}
+                    </span>
+                    <span className="font-mono text-[#5B4FE0] dark:text-[#CBB7FF]">
+                      {coachElo} ELO
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[800, 1200, 1500, 1800, 2100, 2500].map((elo) => {
+                      const active = coachElo === elo;
+                      return (
+                        <button
+                          key={elo}
+                          type="button"
+                          onClick={() => onChangeCoachElo(elo)}
+                          className={`py-2 rounded-xl font-mono text-xs font-bold border transition ${
+                            active
+                              ? 'border-[#5B4FE0] dark:border-[#CBB7FF] bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A] shadow-xs'
+                              : 'border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 text-zinc-700 dark:text-zinc-300 hover:border-[#5B4FE0]/40'
+                          }`}
+                        >
+                          {elo}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
             ) : (
               /* Friend (2 Players Pass & Play) Card + Settings */
               <div className="space-y-2.5">
@@ -1647,8 +1725,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             </div>
 
-            {/* Side / Color Picker (only for Bot mode) */}
-            {constructorMode === 'bot' && (
+            {/* Side / Color Picker (for Bot & Coach modes) */}
+            {(constructorMode === 'bot' || constructorMode === 'coach') && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                   {t.online.colorPrefLabel}
@@ -1678,35 +1756,37 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            {/* Coach Mode Toggle in Constructor */}
-            <button
-              type="button"
-              onClick={onToggleCoach}
-              className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18] transition text-left"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold">
-                    {language === 'ru' ? 'Игра с тренером' : 'Play with Coach'}
-                  </div>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                    {language === 'ru'
-                      ? 'Комментарии к каждому ходу и план игры'
-                      : 'Move-by-move feedback and strategic plans'}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`w-10 h-6 rounded-full p-0.5 transition shrink-0 flex items-center ${
-                  coachEnabled
-                    ? 'bg-[#5B4FE0] dark:bg-[#CBB7FF] justify-end'
-                    : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
-                }`}
+            {/* Coach Mode Toggle in Constructor (hidden when already in dedicated Coach tab) */}
+            {constructorMode !== 'coach' && (
+              <button
+                type="button"
+                onClick={onToggleCoach}
+                className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-white/[0.08] bg-white/80 dark:bg-black/25 hover:border-[#5B4FE0]/40 dark:hover:border-white/[0.18] transition text-left"
               >
-                <span className="w-5 h-5 rounded-full bg-white dark:bg-[#07070A] shadow-xs" />
-              </span>
-            </button>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold">
+                      {language === 'ru' ? 'Комментарии тренера (Evil Levy)' : 'Coach Commentary (Evil Levy)'}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                      {language === 'ru'
+                        ? 'Разбор каждого хода и план игры'
+                        : 'Move-by-move feedback and strategic plans'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`w-10 h-6 rounded-full p-0.5 transition shrink-0 flex items-center ${
+                    coachEnabled
+                      ? 'bg-[#5B4FE0] dark:bg-[#CBB7FF] justify-end'
+                      : 'bg-zinc-300 dark:bg-zinc-700 justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white dark:bg-[#07070A] shadow-xs" />
+                </span>
+              </button>
+            )}
 
             {/* Start Match CTA */}
             <div className="mt-auto pt-2">
@@ -1715,6 +1795,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={() =>
                   constructorMode === 'friend'
                     ? onStartConstructedMatch('local-human', draftModeId, 'w')
+                    : constructorMode === 'coach'
+                    ? onStartConstructedMatch('coach-evil-levy', draftModeId, draftColorPref)
                     : onStartConstructedMatch(focusedBot.id, draftModeId, draftColorPref)
                 }
                 className="btn-editorial-primary w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-bold shadow-md transition"
@@ -1725,6 +1807,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     ? language === 'ru'
                       ? 'Играть с другом'
                       : 'Play with Friend'
+                    : constructorMode === 'coach'
+                    ? language === 'ru'
+                      ? `Играть с Evil Levy (${coachElo})`
+                      : `Play Evil Levy (${coachElo})`
                     : t.nav.play}
                 </span>
               </button>

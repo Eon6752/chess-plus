@@ -115,8 +115,8 @@ export async function evaluateMoveWithCoach(
   playerColor: PieceColor,
   ply: number
 ): Promise<CoachFeedback> {
-  const beforeEval = await engine.evaluatePosition(fenBefore, 10, 2);
-  const afterEval = await engine.evaluatePosition(fenAfter, 10, 1);
+  const beforeEval = await engine.evaluatePosition(fenBefore, 8, 2);
+  const afterEval = await engine.evaluatePosition(fenAfter, 8, 1);
 
   const sign = playerColor === 'w' ? 1 : -1;
   const scoreBefore = beforeEval.evalWhiteCp * sign;

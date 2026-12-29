@@ -39,7 +39,7 @@ interface LeftSidebarProps extends NavSharedProps {
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
   unlockedItems?: string[];
-  onOpenConstructorMode?: (mode: 'bot' | 'friend') => void;
+  onOpenConstructorMode?: (mode: 'bot' | 'friend' | 'coach') => void;
 }
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
@@ -81,7 +81,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const playSubItems: {
     key: string;
     id: WorkspaceTab;
-    constructorMode?: 'bot' | 'friend';
+    constructorMode?: 'bot' | 'friend' | 'coach';
     label: string;
     desc: string;
     icon: React.ReactNode;
@@ -94,6 +94,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       label: language === 'ru' ? 'С ботом' : 'Play Bots',
       desc: language === 'ru' ? 'Выбор бота, режима и цвета' : 'Pick bot, mode & color',
       icon: <Bot className="w-4 h-4" />,
+    },
+    {
+      key: 'coach',
+      id: 'bots',
+      constructorMode: 'coach',
+      label: language === 'ru' ? 'С тренером (Evil Levy)' : 'Play Coach (Evil Levy)',
+      desc: language === 'ru' ? 'Выбор ELO + разбор каждого хода' : 'Pick ELO + live move feedback',
+      icon: <GraduationCap className="w-4 h-4" />,
     },
     {
       key: 'friend',
@@ -141,7 +149,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     },
   ];
 
-  const handleSubSelect = (tab: WorkspaceTab, mode?: 'bot' | 'friend') => {
+  const handleSubSelect = (tab: WorkspaceTab, mode?: 'bot' | 'friend' | 'coach') => {
     if (mode && onOpenConstructorMode) {
       onOpenConstructorMode(mode);
     } else {

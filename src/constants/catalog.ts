@@ -156,6 +156,27 @@ export const BOT_PROFILES: BotProfile[] = [
     },
   },
   {
+    id: 'coach-evil-levy',
+    elo: 1500,
+    styleTag: 'tactical',
+    available: true,
+    avatarText: 'EL',
+    avatarImage: './icons/coach-evil-levy.jpg',
+    accentClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 ring-rose-500/35',
+    name: {
+      ru: 'Evil Levy • Тренер',
+      en: 'Evil Levy • Coach',
+    },
+    subtitle: {
+      ru: 'Персональный тренер с выбором ELO и разбором каждого хода',
+      en: 'Personal chess coach with custom ELO and live move commentary',
+    },
+    description: {
+      ru: 'Харизматичный тренер Evil Levy играет на выбранном вами рейтинге (800–2500 ELO), комментирует каждый ваш ход в реальном времени и подсказывает лучший стратегический план.',
+      en: 'Evil Levy plays at your chosen ELO (800–2500), roasts blunders, praises sharp moves in real time, and guides your strategic plan.',
+    },
+  },
+  {
     id: 'local-human',
     elo: '2P',
     styleTag: 'human',
