@@ -422,6 +422,7 @@ export const App: React.FC = () => {
   const [explorerSource, setExplorerSource] = useState<ExplorerSource>('masters');
   const [explorerData, setExplorerData] = useState<ExplorerPositionData | null>(null);
   const [explorerLoading, setExplorerLoading] = useState<boolean>(false);
+  const [explorerShowEngine, setExplorerShowEngine] = useState<boolean>(false);
   const [trainerSession, setTrainerSession] = useState<TrainerSessionState | null>(null);
   const [masteredBranchIds, setMasteredBranchIds] = useState<string[]>(() => {
     try {
@@ -1408,9 +1409,12 @@ export const App: React.FC = () => {
     viewedFen,
   ]);
 
-  // Analysis Tab & Local 2P Optional Eval: Live Stockfish Evaluation OR Full Post-Game Review
+  const isExplorerEngineActive =
+    activeTab === 'openings' && openingSubMode === 'explorer' && explorerShowEngine;
+
+  // Analysis Tab, Local 2P Optional Eval & Opening Explorer Engine: Live Stockfish Evaluation OR Full Post-Game Review
   useEffect(() => {
-    if (activeTab !== 'analysis' && !isLocal2PEvalActive) return;
+    if (activeTab !== 'analysis' && !isLocal2PEvalActive && !isExplorerEngineActive) return;
     const sfReview = sfReviewRef.current;
     const fallbackWorker = workerRef.current;
 
@@ -1505,6 +1509,7 @@ export const App: React.FC = () => {
   }, [
     activeTab,
     isLocal2PEvalActive,
+    isExplorerEngineActive,
     analysisMode,
     gameSignature,
     startFen,
@@ -1520,7 +1525,7 @@ export const App: React.FC = () => {
       : null;
 
   const instantCachedEval: LiveEvalResult = useMemo(() => {
-    if (activeTab !== 'analysis' && !isLocal2PEvalActive) return EMPTY_EVAL;
+    if (activeTab !== 'analysis' && !isLocal2PEvalActive && !isExplorerEngineActive) return EMPTY_EVAL;
     if (
       activeTab === 'analysis' &&
       analysisMode === 'review' &&
@@ -1539,6 +1544,7 @@ export const App: React.FC = () => {
   }, [
     activeTab,
     isLocal2PEvalActive,
+    isExplorerEngineActive,
     analysisMode,
     activeGameReview,
     activePly,
@@ -1612,6 +1618,20 @@ export const App: React.FC = () => {
       ];
     }
     if (
+      isExplorerEngineActive &&
+      instantCachedEval.bestMoveFrom &&
+      instantCachedEval.bestMoveTo
+    ) {
+      return [
+        {
+          from: instantCachedEval.bestMoveFrom,
+          to: instantCachedEval.bestMoveTo,
+          color: 'engine' as const,
+        },
+        ...userArrows,
+      ];
+    }
+    if (
       activeTab === 'analysis' &&
       !isAnalyzing &&
       showBestMoveArrow &&
@@ -1634,6 +1654,7 @@ export const App: React.FC = () => {
     coachFeedback,
     openingSubMode,
     trainerSession,
+    isExplorerEngineActive,
     viewedFen,
     isAnalyzing,
     showBestMoveArrow,
@@ -3981,6 +4002,10 @@ export const App: React.FC = () => {
               onPlayExplorerMove={(from, to, promotion) =>
                 commitAnalysisMove(from, to, promotion)
               }
+              showEngineMoves={explorerShowEngine}
+              onToggleEngineMoves={() => setExplorerShowEngine((v) => !v)}
+              engineEval={isExplorerEngineActive ? instantCachedEval : null}
+              engineLoading={isExplorerEngineActive && isLiveEvaluating}
               trainerSession={trainerSession}
               masteredBranchIds={masteredBranchIds}
               onStartDrill={handleStartOpeningDrill}

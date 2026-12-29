@@ -14,7 +14,9 @@ import {
   CHESS_PUZZLES,
   ChessLesson,
   ChessPuzzle,
+  LEARN_THEMES,
   LearnDifficulty,
+  LearnThemeKey,
 } from '../constants/learnCatalog';
 import { Language, PieceColor } from '../types/chess';
 
@@ -71,14 +73,25 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
   onAnalyzeCurrentPosition,
 }) => {
   const [diffFilter, setDiffFilter] = useState<'all' | LearnDifficulty>('all');
+  const [themeFilter, setThemeFilter] = useState<'all' | LearnThemeKey>('all');
 
   const filteredPuzzles = useMemo(
     () =>
-      diffFilter === 'all'
-        ? CHESS_PUZZLES
-        : CHESS_PUZZLES.filter((p) => p.difficulty === diffFilter),
-    [diffFilter]
+      CHESS_PUZZLES.filter((p) => {
+        if (diffFilter !== 'all' && p.difficulty !== diffFilter) return false;
+        if (themeFilter !== 'all' && p.themeKey !== themeFilter) return false;
+        return true;
+      }),
+    [diffFilter, themeFilter]
   );
+
+  const handlePracticeLessonTheme = (themeKey: LearnThemeKey) => {
+    setDiffFilter('all');
+    setThemeFilter(themeKey);
+    onChangeSubMode('puzzles');
+    const first = CHESS_PUZZLES.find((p) => p.themeKey === themeKey);
+    if (first) onStartPuzzle(first);
+  };
 
   const filteredLessons = useMemo(
     () =>
@@ -176,27 +189,62 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
           </button>
         </div>
 
-        {/* Difficulty Filter Pills */}
+        {/* Difficulty + Theme Filter Pills */}
         {!(subMode === 'lessons' && activeLesson) && (
-          <div className="flex items-center gap-1 flex-wrap shrink-0">
-            {(['all', 'basic', 'intermediate', 'advanced'] as const).map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => setDiffFilter(lvl)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                  diffFilter === lvl
-                    ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A]'
-                    : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.12]'
-                }`}
-              >
-                {lvl === 'all'
-                  ? language === 'ru'
-                    ? 'Все'
-                    : 'All'
-                  : DIFF_LABELS[lvl][language]}
-              </button>
-            ))}
+          <div className="space-y-1.5 shrink-0">
+            <div className="flex items-center gap-1 flex-wrap">
+              {(['all', 'basic', 'intermediate', 'advanced'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setDiffFilter(lvl)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                    diffFilter === lvl
+                      ? 'bg-[#5B4FE0] text-white dark:bg-[#CBB7FF] dark:text-[#07070A]'
+                      : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.12]'
+                  }`}
+                >
+                  {lvl === 'all'
+                    ? language === 'ru'
+                      ? 'Все'
+                      : 'All'
+                    : DIFF_LABELS[lvl][language]}
+                </button>
+              ))}
+            </div>
+
+            {subMode === 'puzzles' && (
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                <button
+                  type="button"
+                  onClick={() => setThemeFilter('all')}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
+                    themeFilter === 'all'
+                      ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
+                      : 'bg-zinc-100 dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {language === 'ru' ? `Все темы (${CHESS_PUZZLES.length})` : `All Themes (${CHESS_PUZZLES.length})`}
+                </button>
+                {LEARN_THEMES.map((t) => {
+                  const cnt = CHESS_PUZZLES.filter((p) => p.themeKey === t.key).length;
+                  return (
+                    <button
+                      key={t.key}
+                      type="button"
+                      onClick={() => setThemeFilter(t.key)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap transition ${
+                        themeFilter === t.key
+                          ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
+                          : 'bg-zinc-100 dark:bg-white/[0.05] text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      {t.label[language]} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -421,6 +469,19 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handlePracticeLessonTheme(activeLesson.themeKey)}
+                        className="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold bg-[#5B4FE0]/15 text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF] border border-[#5B4FE0]/30 dark:border-[#CBB7FF]/30 hover:bg-[#5B4FE0]/25 transition"
+                      >
+                        <Puzzle className="w-3.5 h-3.5" />
+                        <span>
+                          {language === 'ru'
+                            ? `Решать задачи по теме (${CHESS_PUZZLES.filter((p) => p.themeKey === activeLesson.themeKey).length})`
+                            : `Practice Theme Puzzles (${CHESS_PUZZLES.filter((p) => p.themeKey === activeLesson.themeKey).length})`}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                       {nextLesson && (
                         <button
                           type="button"

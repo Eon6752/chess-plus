@@ -8,6 +8,7 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Cpu,
   GraduationCap,
   Lightbulb,
   Loader2,
@@ -19,7 +20,7 @@ import {
   OpeningBranch,
   OpeningFamily,
 } from '../constants/openings';
-import { Language, PieceColor, PieceRole } from '../types/chess';
+import { Language, LiveEvalResult, PieceColor, PieceRole } from '../types/chess';
 import {
   ExplorerPositionData,
   ExplorerSource,
@@ -54,6 +55,10 @@ interface OpeningExplorerPanelProps {
   onStepToPly: (ply: number) => void;
   onResetLine: () => void;
   onPlayExplorerMove: (from: string, to: string, promotion?: PieceRole) => void;
+  showEngineMoves: boolean;
+  onToggleEngineMoves: () => void;
+  engineEval: LiveEvalResult | null;
+  engineLoading: boolean;
 
   // Trainer state
   trainerSession: TrainerSessionState | null;
@@ -82,6 +87,10 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
   onStepToPly,
   onResetLine,
   onPlayExplorerMove,
+  showEngineMoves,
+  onToggleEngineMoves,
+  engineEval,
+  engineLoading,
   trainerSession,
   masteredBranchIds,
   onStartDrill,
@@ -93,7 +102,7 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
   onPlayCurrentFromBot,
 }) => {
   const [sideFilter, setSideFilter] = useState<PieceColor>('w');
-  const [selectedFamilyId, setSelectedFamilyId] = useState<string>('italian');
+  const [selectedFamilyId, setSelectedFamilyId] = useState<string>('scotch');
 
   const familiesForSide = useMemo(
     () => OPENING_CATALOG.filter((f) => f.side === sideFilter),
@@ -237,15 +246,90 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
                   </button>
                 </div>
 
-                {explorerLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B4FE0] dark:text-[#CBB7FF]" />
-                ) : explorerData ? (
-                  <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-                    {formatGameCount(explorerData.total)}{' '}
-                    {language === 'ru' ? 'парт.' : 'games'}
-                  </span>
-                ) : null}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onToggleEngineMoves}
+                    title={
+                      language === 'ru'
+                        ? 'Показывать лучшие ходы Stockfish'
+                        : 'Show Stockfish best moves'
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                      showEngineMoves
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40'
+                        : 'bg-white/70 dark:bg-black/30 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-white/[0.08] hover:text-zinc-800 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Cpu className="w-3 h-3" />
+                    <span>{language === 'ru' ? 'Лучшие ходы' : 'Best moves'}</span>
+                  </button>
+
+                  {explorerLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5B4FE0] dark:text-[#CBB7FF]" />
+                  ) : explorerData ? (
+                    <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                      {formatGameCount(explorerData.total)}{' '}
+                      {language === 'ru' ? 'парт.' : 'games'}
+                    </span>
+                  ) : null}
+                </div>
               </div>
+
+              {showEngineMoves && (
+                <div className="pt-1.5 border-t border-zinc-200/70 dark:border-white/[0.06] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                      <Cpu className="w-3 h-3" />
+                      <span>Stockfish 18</span>
+                    </span>
+                    {engineLoading ? (
+                      <span className="inline-flex items-center gap-1 text-zinc-400 font-mono text-[10px]">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>{language === 'ru' ? 'Считаю…' : 'Thinking…'}</span>
+                      </span>
+                    ) : engineEval ? (
+                      <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                        {engineEval.mateIn !== null
+                          ? `${engineEval.mateIn > 0 ? '+' : '-'}M${Math.abs(engineEval.mateIn)}`
+                          : `${engineEval.evalWhiteCp >= 0 ? '+' : ''}${(engineEval.evalWhiteCp / 100).toFixed(1)}`}
+                      </span>
+                    ) : null}
+                  </div>
+                  {engineEval && engineEval.topLines && engineEval.topLines.length > 0 ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {engineEval.topLines.slice(0, 3).map((line, idx) => (
+                        <button
+                          key={`${line.from}${line.to}-${idx}`}
+                          type="button"
+                          onClick={() => onPlayExplorerMove(line.from, line.to)}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-bold transition border ${
+                            idx === 0
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/25'
+                              : 'bg-white dark:bg-black/40 border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/40'
+                          }`}
+                        >
+                          <span>{line.san}</span>
+                          <span className="text-[10px] opacity-75">
+                            {line.evalWhiteCp >= 0 ? '+' : ''}
+                            {(line.evalWhiteCp / 100).toFixed(1)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : !engineLoading && engineEval?.bestMoveSan && engineEval.bestMoveFrom && engineEval.bestMoveTo ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onPlayExplorerMove(engineEval.bestMoveFrom!, engineEval.bestMoveTo!)
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200"
+                    >
+                      <span>{engineEval.bestMoveSan}</span>
+                    </button>
+                  ) : null}
+                </div>
+              )}
 
               {explorerData?.openingName && (
                 <div className="flex items-center gap-1.5 text-xs">
