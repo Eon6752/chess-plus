@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { ArrowLeftRight, Coins, Compass, Eraser, Flame, HelpCircle, Info, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeftRight, Coins, Compass, Download, Eraser, Flame, HelpCircle, Info, RefreshCw, SlidersHorizontal, WifiOff, X } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
@@ -78,6 +78,7 @@ import {
   fetchOpeningExplorer,
 } from './utils/openingExplorer';
 import { loadVerifiedPuzzles } from './utils/puzzleLoader';
+import { usePwaStatus } from './utils/pwaManager';
 import { runStockfishGameReview, StockfishEngine } from './utils/stockfishClient';
 import {
   acceptChallengeAndCreateGame,
@@ -438,6 +439,8 @@ export const App: React.FC = () => {
   });
   const [learnSubMode, setLearnSubMode] = useState<'puzzles' | 'lessons'>('puzzles');
   const [verifiedPuzzles, setVerifiedPuzzles] = useState<ChessPuzzle[]>([]);
+  const pwa = usePwaStatus();
+  const [installBannerDismissed, setInstallBannerDismissed] = useState<boolean>(false);
   const [learnSession, setLearnSession] = useState<LearnSessionState | null>(null);
   const [coachEnabled, setCoachEnabled] = useState<boolean>(false);
   const [coachFeedback, setCoachFeedback] = useState<CoachFeedback | null>(null);
@@ -3439,6 +3442,70 @@ export const App: React.FC = () => {
         onAccept={handleAcceptIncomingChallenge}
         onDecline={handleDeclineIncomingChallenge}
       />
+
+      {/* PWA Offline Status Badge */}
+      {!pwa.isOnline && (
+        <div className="fixed bottom-16 lg:bottom-4 left-1/2 -translate-x-1/2 z-40 px-3 py-1.5 rounded-full bg-zinc-900/95 dark:bg-zinc-100/95 text-white dark:text-zinc-900 text-[11px] font-semibold shadow-lg flex items-center gap-1.5 pointer-events-none">
+          <WifiOff className="w-3.5 h-3.5 text-amber-400 dark:text-amber-600" />
+          <span>
+            {language === 'ru'
+              ? 'Офлайн-режим • Боты, задачи и Stockfish работают'
+              : 'Offline mode • Bots, puzzles & Stockfish active'}
+          </span>
+        </div>
+      )}
+
+      {/* PWA GitHub Auto-Update Toast */}
+      {pwa.updateAvailable && (
+        <div className="fixed bottom-16 lg:bottom-4 right-4 z-50 rounded-2xl bg-white dark:bg-[#101118] border border-emerald-500/40 shadow-2xl p-3 flex items-center gap-3 max-w-[min(92vw,360px)]">
+          <div className="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <RefreshCw className="w-4 h-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold">
+              {language === 'ru' ? 'Доступно обновление Chess+' : 'Chess+ Update Ready'}
+            </div>
+            <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              {language === 'ru'
+                ? 'Загружена новая версия с GitHub'
+                : 'A new version from GitHub is ready'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={pwa.applyUpdate}
+            className="btn-editorial-primary px-3 py-1.5 rounded-xl text-xs font-bold shrink-0"
+          >
+            {language === 'ru' ? 'Обновить' : 'Update'}
+          </button>
+        </div>
+      )}
+
+      {/* PWA One-Click Install Pill (Android / Windows / Mac) */}
+      {pwa.canInstall && !pwa.isStandalone && !installBannerDismissed && !pwa.updateAvailable && (
+        <div className="fixed bottom-16 lg:bottom-4 left-4 lg:left-[92px] z-40 rounded-2xl bg-white/95 dark:bg-[#101118]/95 backdrop-blur border border-[#5B4FE0]/30 dark:border-[#CBB7FF]/25 shadow-xl px-3 py-2 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              pwa.promptInstall().catch(() => {});
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B4FE0] dark:text-[#CBB7FF] hover:opacity-80 transition"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>
+              {language === 'ru' ? 'Установить приложение' : 'Install Chess+ App'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setInstallBannerDismissed(true)}
+            className="p-0.5 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+            aria-label="Close"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Chessiks Bot Victory Reward Toast */}
       {chessiksToast && (
