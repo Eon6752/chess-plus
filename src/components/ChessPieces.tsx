@@ -1,12 +1,36 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
+import { DEFAULT_PIECE_THEME_ID, PieceThemeId } from '../constants/pieceThemes';
 import { BoardPiece } from '../types/chess';
+
+export const PieceThemeContext = createContext<PieceThemeId>(DEFAULT_PIECE_THEME_ID);
 
 interface PieceSvgProps {
   piece: BoardPiece;
   className?: string;
+  pieceTheme?: PieceThemeId;
 }
 
-export const PieceSvg: React.FC<PieceSvgProps> = ({ piece, className = 'w-full h-full' }) => {
+export const PieceSvg: React.FC<PieceSvgProps> = ({
+  piece,
+  className = 'w-full h-full',
+  pieceTheme,
+}) => {
+  const ctxTheme = useContext(PieceThemeContext);
+  const activeTheme = pieceTheme ?? ctxTheme;
+
+  if (activeTheme !== 'default') {
+    const code = `${piece.color}${piece.type.toUpperCase()}`;
+    return (
+      <img
+        src={`./pieces/${activeTheme}/${code}.svg`}
+        alt=""
+        draggable={false}
+        aria-hidden="true"
+        className={`${className} object-contain select-none pointer-events-none`}
+      />
+    );
+  }
+
   const isWhite = piece.color === 'w';
   const fill = isWhite ? '#ffffff' : '#1c1e24';
   const stroke = isWhite ? '#1c1e24' : '#111216';

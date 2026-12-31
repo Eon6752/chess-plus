@@ -21,6 +21,7 @@ import {
   FREE_BOARD_THEMES,
   PREMIUM_BOARD_THEMES,
 } from '../constants/boardThemes';
+import { PIECE_THEMES, PieceThemeId } from '../constants/pieceThemes';
 import { TranslationDict } from '../i18n/translations';
 import {
   AvatarId,
@@ -39,6 +40,8 @@ interface PersonalizationHubProps {
   onSelectTheme: (mode: ThemeMode) => void;
   boardTheme: BoardThemeId;
   onSelectBoardTheme: (id: BoardThemeId) => void;
+  pieceTheme: PieceThemeId;
+  onSelectPieceTheme: (id: PieceThemeId) => void;
   avatarId: AvatarId;
   onSelectAvatar: (id: AvatarId) => void;
   unlockedItems: string[];
@@ -66,6 +69,8 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   onSelectTheme,
   boardTheme,
   onSelectBoardTheme,
+  pieceTheme,
+  onSelectPieceTheme,
   avatarId,
   onSelectAvatar,
   unlockedItems,
@@ -351,6 +356,92 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
                     )}
                   </div>
                 </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ================= PIECE SETS GALLERY ================= */}
+        <section className="studio-card rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold tracking-tight">
+                {language === 'ru' ? 'Наборы фигур' : 'Chess Piece Sets'}
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                {language === 'ru'
+                  ? '10 стилей векторных фигур — от классики и Chess.com Neo до 3D, Pixel и Horsey'
+                  : '10 crisp SVG piece sets — from Classic & Chess.com Neo to 3D, Pixel & Horsey'}
+              </p>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#EFEDFC] text-[#5B4FE0] dark:bg-white/[0.07] dark:text-[#CBB7FF]">
+              {PIECE_THEMES.length} {language === 'ru' ? 'стилей' : 'sets'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {PIECE_THEMES.map((pt) => {
+              const active = pieceTheme === pt.id;
+              const pal = BOARD_THEMES[boardTheme];
+              return (
+                <button
+                  key={pt.id}
+                  type="button"
+                  onClick={() => onSelectPieceTheme(pt.id)}
+                  className={`group text-left rounded-2xl p-3.5 border transition flex flex-col gap-2.5 ${
+                    active
+                      ? 'bg-[#EFEDFC] dark:bg-[#CBB7FF]/[0.09] border-[#5B4FE0] dark:border-[#CBB7FF]/60 shadow-sm'
+                      : 'bg-white/85 dark:bg-black/30 border-indigo-500/15 dark:border-white/[0.08] hover:border-[#5B4FE0]/55 dark:hover:border-[#CBB7FF]/45'
+                  }`}
+                >
+                  {/* 4-Square Live Preview on Current Board Colors */}
+                  <div className={`grid grid-cols-4 rounded-xl overflow-hidden shadow-xs ${pal.borderClass}`}>
+                    {(
+                      [
+                        { color: 'w', type: 'k' },
+                        { color: 'w', type: 'q' },
+                        { color: 'w', type: 'n' },
+                        { color: 'b', type: 'n' },
+                      ] as const
+                    ).map((pc, i) => (
+                      <div
+                        key={i}
+                        className={`aspect-square flex items-center justify-center p-1 ${
+                          i % 2 === 0 ? pal.lightSquare : pal.darkSquare
+                        }`}
+                      >
+                        <PieceSvg
+                          piece={pc}
+                          pieceTheme={pt.id}
+                          className="w-full h-full drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold truncate">
+                          {pt.name[language]}
+                        </span>
+                        {pt.badge && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-[#D2F66A] text-[#111218] dark:bg-[#DE8B5C]/25 dark:text-[#F4B084]">
+                            {pt.badge[language]}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                        {pt.subtitle[language]}
+                      </p>
+                    </div>
+                    {active && (
+                      <span className="w-5 h-5 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF] text-white dark:text-[#07070A] flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    )}
+                  </div>
+                </button>
               );
             })}
           </div>

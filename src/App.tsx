@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { ArrowLeftRight, Coins, Compass, Download, Eraser, Flame, HelpCircle, Info, RefreshCw, SlidersHorizontal, WifiOff, X } from 'lucide-react';
 import { ChessBoard } from './components/ChessBoard';
-import { PieceSvg } from './components/ChessPieces';
+import { PieceSvg, PieceThemeContext } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { LearnPanel, LearnSessionState } from './components/LearnPanel';
@@ -36,6 +36,11 @@ import {
   boardThemeToItemId,
   isPremiumBoardTheme,
 } from './constants/boardThemes';
+import {
+  DEFAULT_PIECE_THEME_ID,
+  isValidPieceThemeId,
+  PieceThemeId,
+} from './constants/pieceThemes';
 import { translations } from './i18n/translations';
 import {
   AvatarId,
@@ -378,6 +383,11 @@ export const App: React.FC = () => {
   const [boardTheme, setBoardTheme] = useState<BoardThemeId>(() => {
     const saved = localStorage.getItem('chessplus_board_theme') as BoardThemeId;
     return saved && saved in BOARD_THEMES ? saved : 'slate';
+  });
+
+  const [pieceTheme, setPieceTheme] = useState<PieceThemeId>(() => {
+    const saved = localStorage.getItem('chessplus_piece_theme');
+    return isValidPieceThemeId(saved) ? saved : DEFAULT_PIECE_THEME_ID;
   });
 
   const [avatarId, setAvatarId] = useState<AvatarId>(() => {
@@ -3454,7 +3464,16 @@ export const App: React.FC = () => {
     ? 'max-w-[min(100vw,calc(100dvh-310px))] lg:max-w-[min(calc(100dvh-215px),600px)]'
     : 'max-w-[min(100vw,calc(100dvh-235px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('chessplus_piece_theme', pieceTheme);
+    } catch {
+      // ignore
+    }
+  }, [pieceTheme]);
+
   return (
+    <PieceThemeContext.Provider value={pieceTheme}>
     <div className="studio-canvas h-[100dvh] w-full flex flex-col lg:flex-row text-zinc-900 dark:text-zinc-100 overflow-hidden">
       {/* Global Incoming Challenge Toast */}
       <IncomingChallengeToast
@@ -3659,6 +3678,8 @@ export const App: React.FC = () => {
           onSelectTheme={setTheme}
           boardTheme={boardTheme}
           onSelectBoardTheme={setBoardTheme}
+          pieceTheme={pieceTheme}
+          onSelectPieceTheme={setPieceTheme}
           avatarId={avatarId}
           onSelectAvatar={handleSelectAvatar}
           unlockedItems={unlockedItems}
@@ -4493,5 +4514,6 @@ export const App: React.FC = () => {
         hasIncomingChallenge={Boolean(incomingChallenge)}
       />
     </div>
+    </PieceThemeContext.Provider>
   );
 };
