@@ -3443,16 +3443,16 @@ export const App: React.FC = () => {
 
   const isStudyBoardTab = activeTab === 'learn' || activeTab === 'openings';
   const boardContainerWidthClass = isEditorMode
-    ? 'max-w-[min(94vw,calc(100dvh-335px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    ? 'max-w-[min(100vw,calc(100dvh-305px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'learn'
-    ? 'max-w-[min(92vw,calc(66dvh-132px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    ? 'max-w-[min(100vw,calc(68dvh-116px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'openings'
-    ? 'max-w-[min(92vw,calc(62dvh-148px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    ? 'max-w-[min(100vw,calc(64dvh-120px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'analysis'
-    ? 'max-w-[min(95vw,calc(100dvh-320px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
+    ? 'max-w-[min(100vw,calc(100dvh-275px))] lg:max-w-[min(calc(100dvh-148px),640px)]'
     : activeTab === 'play' && coachEnabled && !isOnlineMatch
-    ? 'max-w-[min(92vw,calc(100dvh-360px))] lg:max-w-[min(calc(100dvh-215px),600px)]'
-    : 'max-w-[min(95vw,calc(100dvh-285px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
+    ? 'max-w-[min(100vw,calc(100dvh-310px))] lg:max-w-[min(calc(100dvh-215px),600px)]'
+    : 'max-w-[min(100vw,calc(100dvh-235px))] lg:max-w-[min(calc(100dvh-148px),640px)]';
 
   return (
     <div className="studio-canvas h-[100dvh] w-full flex flex-col lg:flex-row text-zinc-900 dark:text-zinc-100 overflow-hidden">
@@ -3683,9 +3683,9 @@ export const App: React.FC = () => {
           <main
             className={`${
               isCatalogTab ? 'hidden lg:flex' : 'flex'
-            } flex-1 min-h-0 flex-col items-center justify-center px-2.5 py-2 sm:p-5 lg:p-6 min-w-0 overflow-hidden`}
+            } flex-1 min-h-0 flex-col items-center justify-center px-0 py-0.5 sm:p-4 lg:p-6 min-w-0 overflow-hidden`}
           >
-            <div className={`w-full ${boardContainerWidthClass} flex flex-col gap-1.5 sm:gap-2`}>
+            <div className={`w-full ${boardContainerWidthClass} flex flex-col gap-1 sm:gap-2`}>
               {/* Desktop Status Strip */}
               <div className="hidden lg:flex items-center justify-between px-1 gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -3811,7 +3811,7 @@ export const App: React.FC = () => {
 
               {/* Evil Levy Live Coach Commentary Banner (visible on BOTH mobile & desktop!) */}
               {activeTab === 'play' && coachEnabled && !isOnlineMatch && (
-                <div className="rounded-2xl border border-rose-500/25 dark:border-rose-400/20 bg-white/95 dark:bg-[#101118]/95 px-2.5 py-2 shadow-sm flex items-start gap-2.5">
+                <div className="mx-1.5 sm:mx-0 rounded-xl sm:rounded-2xl border border-rose-500/25 dark:border-rose-400/20 bg-white/95 dark:bg-[#101118]/95 px-2.5 py-1.5 sm:py-2 shadow-sm flex items-start gap-2.5">
                   <img
                     src="./icons/coach-evil-levy.jpg"
                     alt="Evil Levy"
@@ -3901,7 +3901,7 @@ export const App: React.FC = () => {
               <div
                 className={`${
                   isEditorMode || isStudyBoardTab ? 'hidden lg:flex' : 'flex'
-                } items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
+                } mx-1.5 sm:mx-0 items-center justify-between px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-xl sm:rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div
@@ -4041,7 +4041,7 @@ export const App: React.FC = () => {
               <div
                 className={`${
                   isStudyBoardTab ? 'hidden lg:flex' : 'flex'
-                } items-center justify-between px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
+                } mx-1.5 sm:mx-0 items-center justify-between px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-xl sm:rounded-2xl bg-[#F5F4FC] dark:bg-[#101118] border border-indigo-500/15 dark:border-white/[0.08] shadow-sm`}
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <div

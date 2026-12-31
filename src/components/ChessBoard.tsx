@@ -476,7 +476,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     <div
       ref={boardRef}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative w-full aspect-square select-none touch-none rounded-xl overflow-hidden shadow-xl shadow-zinc-900/10 dark:shadow-black/50 ${palette.borderClass}`}
+      className={`relative w-full aspect-square select-none touch-none rounded-none sm:rounded-xl overflow-hidden shadow-xl shadow-zinc-900/10 dark:shadow-black/50 ${palette.borderClass}`}
     >
       {/* 8x8 Squares Grid */}
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
