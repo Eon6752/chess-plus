@@ -229,6 +229,43 @@ export const GAME_MODES: GameModeDefinition[] = [
     },
   },
   {
+    id: 'spell-chess',
+    available: true,
+    iconName: 'sparkles',
+    badge: {
+      ru: 'Магия • Новое',
+      en: 'Spells • New',
+    },
+    name: {
+      ru: 'Магические шахматы',
+      en: 'Spell Chess',
+    },
+    description: {
+      ru: 'Копите очки преимущества (ману) за взятия и шахи и применяйте 7 заклинаний: «Дебют Петра I», «Доп. поле королю», «Допрос», «Заморозка», «Щит», «Телепорт» и «Призыв пешки»!',
+      en: 'Earn mana from captures and checks to cast 7 spells: Peter I’s Gambit, Extra King Square, Interrogate, Freeze, Shield, Teleport & Summon Pawn!',
+    },
+    winCondition: {
+      ru: 'Захватите (съешьте) короля соперника!',
+      en: 'Capture the enemy King!',
+    },
+    rules: {
+      ru: [
+        'Мана начисляется со старта (2), за взятия (Пешка +1, Конь/Слон +3, Ладья +5, Ферзь +9), за шахи/рокировку (+1), превращение (+2) и +1 каждые 3 хода.',
+        'Быстрые заклинания (Допрос, Заморозка, Щит, Доп. поле королю) НЕ тратят ваш ход — после каста вы всё равно ходите фигурой!',
+        'Ультимативные заклинания (Призыв пешки, Телепорт, Дебют Петра I) тратят ваш ход целиком.',
+        '«Дебют Петра I» (6 маны): король на 4 хода маскируется под пешку среди ваших пешек и двигается только как пешка. Раскрыть его можно заклинанием «Допрос» (2 маны)!',
+        '«Доп. поле королю» (4 маны): если король у края доски, создаёт запасную клетку за границей доски, куда король может отступить от мата.',
+      ],
+      en: [
+        'Start with 2 mana. Gain mana on captures (P+1, N/B+3, R+5, Q+9), checks/castling (+1), promotions (+2), and +1 every 3 turns.',
+        'Quick spells (Interrogate, Freeze, Shield, Extra King Square) do NOT consume your turn—you still move a piece!',
+        'Ultimate spells (Summon Pawn, Teleport, Peter I’s Gambit) consume your turn.',
+        'Peter I’s Gambit (6 mana): disguises your King as a Pawn for 4 turns (moves only like a Pawn). Use Interrogate (2 mana) on any enemy pawn to unmask him!',
+        'Extra King Square (4 mana): when your King is on a board edge, creates an off-board escape pocket to dodge back-rank mates.',
+      ],
+    },
+  },
+  {
     id: 'fog-of-war',
     available: true,
     badge: { ru: 'Хит', en: 'Hot' },

@@ -4,6 +4,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { ArrowLeftRight, Coins, Compass, Download, Eraser, Flame, HelpCircle, Info, RefreshCw, SlidersHorizontal, WifiOff, X } from 'lucide-react';
 import { BoardVfxEvent } from './components/BoardVfxOverlay';
 import { ChessBoard } from './components/ChessBoard';
+import { SpellBar, SpellCutInOverlay } from './components/SpellHud';
 import { PieceSvg, PieceThemeContext } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
 import { HomeDashboard } from './components/HomeDashboard';
@@ -103,6 +104,20 @@ import {
   updateChallengeStatus,
   updateUserAvatar,
 } from './utils/supabaseClient';
+import {
+  buildPseudoFenFromPieces,
+  createInitialSpellState,
+  executeSpellBoardMove,
+  findKingSquare,
+  generateSpellLegalMoves,
+  getEdgeForSquare,
+  isSpellKingAttacked,
+  pickSpellBotMove,
+  SPELL_CATALOG,
+  SpellChessState,
+  SpellCutInEvent,
+  SpellId,
+} from './utils/spellEngine';
 import {
   checkKingOfTheHillWinner,
   checkMissingKingWinner,
@@ -406,6 +421,10 @@ export const App: React.FC = () => {
 
   const [vfxEvent, setVfxEvent] = useState<BoardVfxEvent | null>(null);
   const lastVfxSignatureRef = useRef<string>('');
+  const [spellState, setSpellState] = useState<SpellChessState>(() => createInitialSpellState());
+  const [activeSpellId, setActiveSpellId] = useState<SpellId | null>(null);
+  const [teleportFirstSquare, setTeleportFirstSquare] = useState<string | null>(null);
+  const [spellCutIn, setSpellCutIn] = useState<SpellCutInEvent | null>(null);
 
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1115,6 +1134,88 @@ export const App: React.FC = () => {
   } = useMemo(() => {
     const latestPieces = parsePseudoFen(latestFen).pieces;
 
+    // ================= MODE 0: SPELL CHESS (Магические шахматы — 7 Spells + Capture King!) =================
+    if (effectiveModeId === 'spell-chess') {
+      const hasWhiteKing =
+        Boolean(findKingSquare(latestPieces, 'w')) || Boolean(spellState.kingPocket.w);
+      const hasBlackKing =
+        Boolean(findKingSquare(latestPieces, 'b')) || Boolean(spellState.kingPocket.b);
+      const kingWinnerLatest: PieceColor | null = !hasWhiteKing
+        ? 'b'
+        : !hasBlackKing
+        ? 'w'
+        : null;
+      const spellMovesLatest =
+        kingWinnerLatest === null ? generateSpellLegalMoves(latestFen, spellState) : [];
+      const viewedState = parsePseudoFen(viewedFen);
+      const canReturnNow = Boolean(
+        spellState.kingPocket[viewedState.turn] &&
+          !playPieces[spellState.kingPocket[viewedState.turn]!.anchorSquare]
+      );
+      const finished =
+        kingWinnerLatest !== null ||
+        (spellMovesLatest.length === 0 && !canReturnNow) ||
+        resignedSide !== null;
+
+      const map: Record<
+        string,
+        { to: string; isCapture: boolean; isPromotion: boolean }[]
+      > = {};
+
+      const mustMatchPlayerColor = selectedBot.styleTag !== 'human';
+      const allowMakingMove =
+        activeTab === 'play' &&
+        !finished &&
+        isAtLatestPly &&
+        (!mustMatchPlayerColor || viewedState.turn === playerColor);
+
+      if (allowMakingMove) {
+        const sMoves = generateSpellLegalMoves(viewedFen, spellState);
+        for (const m of sMoves) {
+          if (!map[m.from]) map[m.from] = [];
+          if (!map[m.from].some((ex) => ex.to === m.to)) {
+            map[m.from].push({
+              to: m.to,
+              isCapture: Boolean(m.captured),
+              isPromotion: Boolean(m.promotion),
+            });
+          }
+        }
+      }
+
+      const inCheckSq =
+        !finished && isSpellKingAttacked(viewedFen, viewedState.turn, spellState)
+          ? findKingSquare(playPieces, viewedState.turn)
+          : null;
+
+      let status: string = viewedState.turn === 'w' ? t.status.whiteToMove : t.status.blackToMove;
+      let winner: PieceColor | null = null;
+      if (resignedSide) {
+        winner = resignedSide === 'w' ? 'b' : 'w';
+        status = winner === 'w' ? t.status.resignedWhiteWins : t.status.resignedBlackWins;
+      } else if (kingWinnerLatest) {
+        winner = kingWinnerLatest;
+        status =
+          language === 'ru'
+            ? winner === 'w'
+              ? 'Король захвачен! Победа белых'
+              : 'Король захвачен! Победа чёрных'
+            : winner === 'w'
+            ? 'King captured! White wins'
+            : 'King captured! Black wins';
+      } else if (inCheckSq) {
+        status = `${viewedState.turn === 'w' ? t.status.whiteToMove : t.status.blackToMove} • ${t.status.check}`;
+      }
+
+      return {
+        legalTargetsByFrom: map,
+        kingInCheckSquare: inCheckSq,
+        statusText: status,
+        isGameFinished: finished,
+        winnerColor: winner,
+      };
+    }
+
     // ================= MODE 1: FOG OF WAR (Capture the King, no check restriction!) =================
     if (effectiveModeId === 'fog-of-war') {
       const kingWinnerLatest = checkMissingKingWinner(latestPieces);
@@ -1720,9 +1821,41 @@ export const App: React.FC = () => {
     userArrows,
   ]);
 
-  // Unified Commit Move Helper (works for Fog of War AND Standard/KOTH/3-Check/960, Local & Online!)
+  // Unified Commit Move Helper (works for Spell Chess, Fog of War AND Standard/KOTH/3-Check/960, Local & Online!)
   const commitExecutedMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (effectiveModeId === 'spell-chess') {
+        const res = executeSpellBoardMove(latestFen, from, to, spellState, promotion);
+        if (!res) return false;
+
+        const nextSerialized: SerializedMove = {
+          from,
+          to,
+          promotion,
+          san: res.san,
+          captured: res.captured,
+        };
+        const updatedMoves = [...serializedMoves, nextSerialized];
+        const updatedFens = [...fensByPly, res.nextFen];
+        const over = res.winner !== null;
+
+        setSpellState(res.nextSpellState);
+        setActiveSpellId(null);
+        setTeleportFirstSquare(null);
+        setSerializedMoves(updatedMoves);
+        setFensByPly(updatedFens);
+        setActivePly(updatedMoves.length);
+        if (over) setPostGameModalDismissed(false);
+
+        playSoundForEvent({
+          isOver: over,
+          isCheck: res.san.includes('+'),
+          isCastle: res.san.startsWith('O-O'),
+          isCapture: Boolean(res.captured),
+        });
+        return true;
+      }
+
       if (effectiveModeId === 'fog-of-war') {
         const res = executeFogMove(latestFen, from, to, promotion);
         if (!res) return false;
@@ -2811,6 +2944,173 @@ export const App: React.FC = () => {
     setIsBotThinking(true);
     const fenAtRequest = latestFen;
 
+    // 0. Spell Chess AI Bot (casts Freeze, Extra Square, Peter I Gambit + smart moves!)
+    if (effectiveModeId === 'spell-chess') {
+      const timer = window.setTimeout(() => {
+        const parsed = parsePseudoFen(fenAtRequest);
+        const botCol = parsed.turn;
+        const humanCol: PieceColor = botCol === 'w' ? 'b' : 'w';
+        let workingFen = fenAtRequest;
+        let workingSpell = spellState;
+
+        const botPocket = workingSpell.kingPocket[botCol];
+        if (botPocket && !parsed.pieces[botPocket.anchorSquare]) {
+          const nextPieces = {
+            ...parsed.pieces,
+            [botPocket.anchorSquare]: { color: botCol, type: 'k' as PieceRole },
+          };
+          const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, parsed.castling);
+          const nextMoves = [
+            ...serializedMoves,
+            { from: botPocket.anchorSquare, to: botPocket.anchorSquare, san: `K${botPocket.anchorSquare}!` },
+          ];
+          setSpellState({
+            ...workingSpell,
+            kingPocket: { ...workingSpell.kingPocket, [botCol]: null },
+            quickSpellUsedThisTurn: false,
+          });
+          setSerializedMoves(nextMoves);
+          setFensByPly([...fensByPly, nextFen]);
+          setActivePly(nextMoves.length);
+          setIsBotThinking(false);
+          return;
+        }
+
+        const botKingSq = findKingSquare(parsed.pieces, botCol);
+        const botKingEdge = botKingSq ? getEdgeForSquare(botKingSq) : null;
+        if (
+          botKingSq &&
+          botKingEdge &&
+          !workingSpell.quickSpellUsedThisTurn &&
+          workingSpell.mana[botCol] >= 4 &&
+          isSpellKingAttacked(workingFen, botCol, workingSpell)
+        ) {
+          const nextPieces = { ...parsed.pieces };
+          delete nextPieces[botKingSq];
+          workingFen = buildPseudoFenFromPieces(nextPieces, botCol, parsed.castling);
+          workingSpell = {
+            ...workingSpell,
+            mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 4 },
+            kingPocket: {
+              ...workingSpell.kingPocket,
+              [botCol]: { color: botCol, anchorSquare: botKingSq, edge: botKingEdge },
+            },
+            quickSpellUsedThisTurn: true,
+          };
+          const cutId = Date.now();
+          setSpellCutIn({
+            id: cutId,
+            spellId: 'extra-square',
+            caster: botCol,
+            title: { ru: 'ЗАПАСНОЙ ВЫХОД!', en: 'EXTRA SQUARE!' },
+            subtitle: {
+              ru: `Соперник спрятал короля с ${botKingSq} за край доски!`,
+              en: `Opponent hid their King off-board from ${botKingSq}!`,
+            },
+          });
+          window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 1300);
+        } else if (
+          workingSpell.mana[botCol] >= 6 &&
+          workingSpell.peterDisguiseTurns[botCol] === 0 &&
+          !workingSpell.kingPocket[botCol] &&
+          botKingSq &&
+          Math.random() < 0.32
+        ) {
+          const botPawns = Object.entries(parsed.pieces)
+            .filter(([, p]) => p.color === botCol && p.type === 'p')
+            .map(([sq]) => sq);
+          if (botPawns.length >= 2) {
+            const swapSq = botPawns[Math.floor(Math.random() * botPawns.length)];
+            const nextPieces = { ...parsed.pieces };
+            nextPieces[swapSq] = { color: botCol, type: 'k' };
+            nextPieces[botKingSq] = { color: botCol, type: 'p' };
+            const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, '-');
+            const nextMoves = [
+              ...serializedMoves,
+              { from: botKingSq, to: swapSq, san: 'Пётр I!' },
+            ];
+            setSpellState({
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 6 },
+              peterDisguiseTurns: { ...workingSpell.peterDisguiseTurns, [botCol]: 4 },
+              quickSpellUsedThisTurn: false,
+            });
+            setSerializedMoves(nextMoves);
+            setFensByPly([...fensByPly, nextFen]);
+            setActivePly(nextMoves.length);
+            const cutId = Date.now();
+            setSpellCutIn({
+              id: cutId,
+              spellId: 'peter-gambit',
+              caster: botCol,
+              image: './icons/spell-peter1.jpg',
+              title: { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
+              subtitle: {
+                ru: 'Король соперника замаскировался среди пешек! Используйте «Допрос»!',
+                en: 'Enemy King disguised among pawns! Use Interrogate to unmask!',
+              },
+            });
+            window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 1550);
+            setIsBotThinking(false);
+            return;
+          }
+        } else if (
+          !workingSpell.quickSpellUsedThisTurn &&
+          workingSpell.mana[botCol] >= 3 &&
+          Math.random() < 0.35
+        ) {
+          const enemyTargets = Object.entries(parsed.pieces)
+            .filter(([, p]) => p.color === humanCol && p.type !== 'k' && p.type !== 'p')
+            .map(([sq]) => sq);
+          if (enemyTargets.length > 0) {
+            const freezeSq = enemyTargets[Math.floor(Math.random() * enemyTargets.length)];
+            workingSpell = {
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 3 },
+              frozen: [...workingSpell.frozen, { square: freezeSq, owner: humanCol }],
+              quickSpellUsedThisTurn: true,
+            };
+          }
+        }
+
+        const chosen = pickSpellBotMove(workingFen, workingSpell);
+        if (chosen) {
+          const res = executeSpellBoardMove(
+            workingFen,
+            chosen.from,
+            chosen.to,
+            workingSpell,
+            chosen.promotion
+          );
+          if (res) {
+            const nextMoves = [
+              ...serializedMoves,
+              {
+                from: chosen.from,
+                to: chosen.to,
+                promotion: chosen.promotion,
+                san: res.san,
+                captured: res.captured,
+              },
+            ];
+            setSpellState(res.nextSpellState);
+            setSerializedMoves(nextMoves);
+            setFensByPly([...fensByPly, res.nextFen]);
+            setActivePly(nextMoves.length);
+            if (res.winner) setPostGameModalDismissed(false);
+            playSoundForEvent({
+              isOver: res.winner !== null,
+              isCheck: res.san.includes('+'),
+              isCastle: res.san.startsWith('O-O'),
+              isCapture: Boolean(res.captured),
+            });
+          }
+        }
+        setIsBotThinking(false);
+      }, 420);
+      return () => window.clearTimeout(timer);
+    }
+
     // 1. Fog of War King-Hunter Bot
     if (effectiveModeId === 'fog-of-war') {
       const timer = window.setTimeout(() => {
@@ -2964,6 +3264,10 @@ export const App: React.FC = () => {
       setPostGameModalDismissed(false);
       setUserArrows([]);
       setHighlights([]);
+      setSpellState(createInitialSpellState());
+      setActiveSpellId(null);
+      setTeleportFirstSquare(null);
+      setSpellCutIn(null);
       setPlayerColor(asColor);
       setOrientation(asColor);
       soundEngine.play('gameStart');
@@ -3531,9 +3835,445 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [editVfxEnabled, isEditorMode, startFen, serializedMoves, activePly, kingInCheckSquare]);
 
+  // ================= SPELL CHESS PLAYER HANDLERS =================
+  const triggerSpellCutIn = useCallback(
+    (
+      spellId: SpellId,
+      caster: PieceColor,
+      title: { ru: string; en: string },
+      subtitle: { ru: string; en: string },
+      image?: string
+    ) => {
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      setSpellCutIn({ id, spellId, caster, title, subtitle, image });
+      window.setTimeout(() => {
+        setSpellCutIn((curr) => (curr && curr.id === id ? null : curr));
+      }, spellId === 'peter-gambit' ? 1600 : 1250);
+    },
+    []
+  );
+
+  const spellTurnNow = useMemo(
+    () => (effectiveModeId === 'spell-chess' ? parsePseudoFen(latestFen).turn : 'w'),
+    [effectiveModeId, latestFen]
+  );
+
+  const spellCanAct =
+    activeTab === 'play' &&
+    effectiveModeId === 'spell-chess' &&
+    !isOnlineMatch &&
+    !isGameFinished &&
+    isAtLatestPly &&
+    (selectedBot.styleTag === 'human' || spellTurnNow === playerColor);
+
+  const spellActiveColor: PieceColor =
+    selectedBot.styleTag === 'human' ? spellTurnNow : playerColor;
+
+  const spellCanCastExtraSquare = useMemo(() => {
+    if (!spellCanAct || spellState.kingPocket[spellActiveColor]) return false;
+    const pieces = parsePseudoFen(latestFen).pieces;
+    const kSq = findKingSquare(pieces, spellActiveColor);
+    return Boolean(kSq && getEdgeForSquare(kSq));
+  }, [spellCanAct, spellState.kingPocket, spellActiveColor, latestFen]);
+
+  const spellCanReturnPocketKing = useMemo(() => {
+    const pocket = spellState.kingPocket[spellActiveColor];
+    if (!spellCanAct || !pocket) return false;
+    const pieces = parsePseudoFen(latestFen).pieces;
+    return !pieces[pocket.anchorSquare];
+  }, [spellCanAct, spellState.kingPocket, spellActiveColor, latestFen]);
+
+  const spellTargetSquares = useMemo<string[]>(() => {
+    if (!spellCanAct || !activeSpellId) return [];
+    const pieces = parsePseudoFen(latestFen).pieces;
+    const enemy: PieceColor = spellActiveColor === 'w' ? 'b' : 'w';
+    const targets: string[] = [];
+
+    if (activeSpellId === 'interrogate') {
+      const enemyDisguised = spellState.peterDisguiseTurns[enemy] > 0;
+      for (const [sq, p] of Object.entries(pieces)) {
+        if (
+          p.color === enemy &&
+          (p.type === 'p' || (enemyDisguised && p.type === 'k'))
+        ) {
+          targets.push(sq);
+        }
+      }
+    } else if (activeSpellId === 'freeze') {
+      for (const [sq, p] of Object.entries(pieces)) {
+        if (p.color === enemy && p.type !== 'k') targets.push(sq);
+      }
+    } else if (activeSpellId === 'shield') {
+      for (const [sq, p] of Object.entries(pieces)) {
+        if (p.color === spellActiveColor) targets.push(sq);
+      }
+    } else if (activeSpellId === 'summon-pawn') {
+      const allowedRanks =
+        spellActiveColor === 'w' ? ['2', '3', '4'] : ['5', '6', '7'];
+      for (const f of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+        for (const r of allowedRanks) {
+          const sq = `${f}${r}`;
+          if (!pieces[sq]) targets.push(sq);
+        }
+      }
+    } else if (activeSpellId === 'teleport') {
+      for (const [sq, p] of Object.entries(pieces)) {
+        if (
+          p.color === spellActiveColor &&
+          p.type !== 'k' &&
+          sq !== teleportFirstSquare
+        ) {
+          targets.push(sq);
+        }
+      }
+    }
+    return targets;
+  }, [
+    spellCanAct,
+    activeSpellId,
+    latestFen,
+    spellActiveColor,
+    spellState.peterDisguiseTurns,
+    teleportFirstSquare,
+  ]);
+
+  const handleSelectSpell = useCallback(
+    (spellId: SpellId) => {
+      if (!spellCanAct) return;
+      const def = SPELL_CATALOG.find((s) => s.id === spellId);
+      if (!def || spellState.mana[spellActiveColor] < def.cost) return;
+      if (def.category === 'quick' && spellState.quickSpellUsedThisTurn) return;
+
+      const parsed = parsePseudoFen(latestFen);
+      const enemy: PieceColor = spellActiveColor === 'w' ? 'b' : 'w';
+
+      // Instant Spell 1: Extra Edge Square (Quick — keeps turn!)
+      if (spellId === 'extra-square') {
+        const kSq = findKingSquare(parsed.pieces, spellActiveColor);
+        const edge = kSq ? getEdgeForSquare(kSq) : null;
+        if (!kSq || !edge || spellState.kingPocket[spellActiveColor]) return;
+        const nextPieces = { ...parsed.pieces };
+        delete nextPieces[kSq];
+        const nextFen = buildPseudoFenFromPieces(
+          nextPieces,
+          spellActiveColor,
+          parsed.castling
+        );
+        const updatedFens = [...fensByPly];
+        updatedFens[updatedFens.length - 1] = nextFen;
+        setFensByPly(updatedFens);
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          kingPocket: {
+            ...prev.kingPocket,
+            [spellActiveColor]: {
+              color: spellActiveColor,
+              anchorSquare: kSq,
+              edge,
+            },
+          },
+          quickSpellUsedThisTurn: true,
+        }));
+        setActiveSpellId(null);
+        soundEngine.play('castle');
+        triggerSpellCutIn(
+          'extra-square',
+          spellActiveColor,
+          { ru: 'ЗАПАСНОЙ ВЫХОД (+1 ПОЛЕ)!', en: 'EXTRA ESCAPE SQUARE!' },
+          {
+            ru: `Король отступил с ${kSq} в запасную клетку за гранью доски!`,
+            en: `King retreated off-board from ${kSq} to dodge checkmate!`,
+          }
+        );
+        return;
+      }
+
+      // Instant Spell 2: Peter I's Gambit (Ultimate — consumes turn + Peter I scepter cut-in!)
+      if (spellId === 'peter-gambit') {
+        const kSq = findKingSquare(parsed.pieces, spellActiveColor);
+        if (!kSq || spellState.kingPocket[spellActiveColor]) return;
+        const friendlyPawns = Object.entries(parsed.pieces)
+          .filter(([, p]) => p.color === spellActiveColor && p.type === 'p')
+          .map(([sq]) => sq);
+        const nextPieces = { ...parsed.pieces };
+        let destSq = kSq;
+        if (friendlyPawns.length > 0) {
+          destSq = friendlyPawns[Math.floor(Math.random() * friendlyPawns.length)];
+          nextPieces[destSq] = { color: spellActiveColor, type: 'k' };
+          nextPieces[kSq] = { color: spellActiveColor, type: 'p' };
+        }
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, '-');
+        const nextMoves = [
+          ...serializedMoves,
+          { from: kSq, to: destSq, san: 'Пётр I!' },
+        ];
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          peterDisguiseTurns: {
+            ...prev.peterDisguiseTurns,
+            [spellActiveColor]: 4,
+          },
+          quickSpellUsedThisTurn: false,
+        }));
+        setSerializedMoves(nextMoves);
+        setFensByPly([...fensByPly, nextFen]);
+        setActivePly(nextMoves.length);
+        setActiveSpellId(null);
+        soundEngine.play('gameStart');
+        triggerSpellCutIn(
+          'peter-gambit',
+          spellActiveColor,
+          { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
+          {
+            ru: 'Король скрылся среди пешек на 4 хода и ходит только как пешка!',
+            en: 'King disguised among pawns for 4 turns—moves only like a Pawn!',
+          },
+          './icons/spell-peter1.jpg'
+        );
+        return;
+      }
+
+      setActiveSpellId(spellId);
+      setTeleportFirstSquare(null);
+    },
+    [
+      spellCanAct,
+      spellState,
+      spellActiveColor,
+      latestFen,
+      fensByPly,
+      serializedMoves,
+      triggerSpellCutIn,
+    ]
+  );
+
+  const handleCastSpellOnSquare = useCallback(
+    (square: string) => {
+      if (!spellCanAct || !activeSpellId) return;
+      const def = SPELL_CATALOG.find((s) => s.id === activeSpellId);
+      if (!def || spellState.mana[spellActiveColor] < def.cost) return;
+
+      const parsed = parsePseudoFen(latestFen);
+      const enemy: PieceColor = spellActiveColor === 'w' ? 'b' : 'w';
+
+      if (activeSpellId === 'interrogate') {
+        const piece = parsed.pieces[square];
+        if (!piece || piece.color !== enemy) return;
+        const foundKing = piece.type === 'k';
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          peterDisguiseTurns: foundKing
+            ? { ...prev.peterDisguiseTurns, [enemy]: 0 }
+            : prev.peterDisguiseTurns,
+          verifiedNotKing: foundKing
+            ? prev.verifiedNotKing
+            : [...prev.verifiedNotKing, square],
+          quickSpellUsedThisTurn: true,
+        }));
+        setActiveSpellId(null);
+        soundEngine.play(foundKing ? 'check' : 'move');
+        triggerSpellCutIn(
+          'interrogate',
+          spellActiveColor,
+          foundKing
+            ? { ru: 'КОРОЛЬ РАЗОБЛАЧЁН!!', en: 'KING UNMASKED!!' }
+            : { ru: 'ДОПРОС: ОБЫЧНАЯ ПЕШКА', en: 'INSPECT: ORDINARY PAWN' },
+          foundKing
+            ? {
+                ru: `На клетке ${square} скрывался король! Маскировка Петра I снята!`,
+                en: `The disguised King was hiding on ${square}! Disguise broken!`,
+              }
+            : {
+                ru: `Пешка на ${square} чиста — это не король.`,
+                en: `Pawn on ${square} is clean—not the King.`,
+              }
+        );
+        return;
+      }
+
+      if (activeSpellId === 'freeze') {
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          frozen: [...prev.frozen, { square, owner: enemy }],
+          quickSpellUsedThisTurn: true,
+        }));
+        setActiveSpellId(null);
+        soundEngine.play('capture');
+        triggerSpellCutIn(
+          'freeze',
+          spellActiveColor,
+          { ru: 'ЗАМОРОЗКА!', en: 'FROZEN!' },
+          {
+            ru: `Фигура на ${square} заморожена на 1 ход!`,
+            en: `Enemy piece on ${square} is frozen for 1 turn!`,
+          }
+        );
+        return;
+      }
+
+      if (activeSpellId === 'shield') {
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          shielded: [...prev.shielded, { square, owner: spellActiveColor }],
+          quickSpellUsedThisTurn: true,
+        }));
+        setActiveSpellId(null);
+        soundEngine.play('castle');
+        triggerSpellCutIn(
+          'shield',
+          spellActiveColor,
+          { ru: 'ЩИТ АКТИВИРОВАН!', en: 'AEGIS SHIELD!' },
+          {
+            ru: `Фигура на ${square} неуязвима до вашего следующего хода!`,
+            en: `Your piece on ${square} cannot be captured this turn!`,
+          }
+        );
+        return;
+      }
+
+      if (activeSpellId === 'summon-pawn') {
+        if (parsed.pieces[square]) return;
+        const nextPieces = {
+          ...parsed.pieces,
+          [square]: { color: spellActiveColor, type: 'p' as PieceRole },
+        };
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, parsed.castling);
+        const nextMoves = [
+          ...serializedMoves,
+          { from: square, to: square, san: `+P@${square}` },
+        ];
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          quickSpellUsedThisTurn: false,
+        }));
+        setSerializedMoves(nextMoves);
+        setFensByPly([...fensByPly, nextFen]);
+        setActivePly(nextMoves.length);
+        setActiveSpellId(null);
+        soundEngine.play('castle');
+        triggerSpellCutIn(
+          'summon-pawn',
+          spellActiveColor,
+          { ru: 'ПРИЗЫВ ПЕШКИ!', en: 'PAWN SUMMONED!' },
+          {
+            ru: `Новая пешка появилась на ${square}!`,
+            en: `A fresh Pawn materialized on ${square}!`,
+          }
+        );
+        return;
+      }
+
+      if (activeSpellId === 'teleport') {
+        if (!teleportFirstSquare) {
+          setTeleportFirstSquare(square);
+          return;
+        }
+        const p1 = parsed.pieces[teleportFirstSquare];
+        const p2 = parsed.pieces[square];
+        if (!p1 || !p2) return;
+        const nextPieces = {
+          ...parsed.pieces,
+          [teleportFirstSquare]: p2,
+          [square]: p1,
+        };
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, parsed.castling);
+        const nextMoves = [
+          ...serializedMoves,
+          { from: teleportFirstSquare, to: square, san: `⇄${square}` },
+        ];
+        setSpellState((prev) => ({
+          ...prev,
+          mana: {
+            ...prev.mana,
+            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+          },
+          quickSpellUsedThisTurn: false,
+        }));
+        setSerializedMoves(nextMoves);
+        setFensByPly([...fensByPly, nextFen]);
+        setActivePly(nextMoves.length);
+        setActiveSpellId(null);
+        setTeleportFirstSquare(null);
+        soundEngine.play('castle');
+        triggerSpellCutIn(
+          'teleport',
+          spellActiveColor,
+          { ru: 'ТЕЛЕПОРТ!', en: 'TELEPORT SWAP!' },
+          {
+            ru: `Фигуры на ${teleportFirstSquare} и ${square} поменялись местами!`,
+            en: `Swapped pieces between ${teleportFirstSquare} and ${square}!`,
+          }
+        );
+      }
+    },
+    [
+      spellCanAct,
+      activeSpellId,
+      spellState.mana,
+      spellActiveColor,
+      latestFen,
+      serializedMoves,
+      fensByPly,
+      teleportFirstSquare,
+      triggerSpellCutIn,
+    ]
+  );
+
+  const handleReturnPocketKing = useCallback(() => {
+    const pocket = spellState.kingPocket[spellActiveColor];
+    if (!spellCanAct || !pocket) return;
+    const parsed = parsePseudoFen(latestFen);
+    if (parsed.pieces[pocket.anchorSquare]) return;
+    const enemy: PieceColor = spellActiveColor === 'w' ? 'b' : 'w';
+    const nextPieces = {
+      ...parsed.pieces,
+      [pocket.anchorSquare]: { color: spellActiveColor, type: 'k' as PieceRole },
+    };
+    const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, parsed.castling);
+    const nextMoves = [
+      ...serializedMoves,
+      { from: pocket.anchorSquare, to: pocket.anchorSquare, san: `K${pocket.anchorSquare}!` },
+    ];
+    setSpellState((prev) => ({
+      ...prev,
+      kingPocket: { ...prev.kingPocket, [spellActiveColor]: null },
+      quickSpellUsedThisTurn: false,
+    }));
+    setSerializedMoves(nextMoves);
+    setFensByPly([...fensByPly, nextFen]);
+    setActivePly(nextMoves.length);
+    soundEngine.play('castle');
+  }, [spellState.kingPocket, spellActiveColor, spellCanAct, latestFen, serializedMoves, fensByPly]);
+
   return (
     <PieceThemeContext.Provider value={pieceTheme}>
     <div className="studio-canvas h-[100dvh] w-full flex flex-col lg:flex-row text-zinc-900 dark:text-zinc-100 overflow-hidden">
+      {/* Spell Chess Cinematic Cut-In Overlay (Peter I scepter slam + skill banners!) */}
+      <SpellCutInOverlay event={spellCutIn} language={language} />
       {/* Global Incoming Challenge Toast */}
       <IncomingChallengeToast
         challenge={incomingChallenge}
@@ -4117,9 +4857,76 @@ export const App: React.FC = () => {
                     onEditorRemovePiece={handleEditorRemovePiece}
                     vfxEvent={editVfxEnabled ? vfxEvent : null}
                     language={language}
+                    spellFrozenSquares={
+                      effectiveModeId === 'spell-chess'
+                        ? spellState.frozen.map((f) => f.square)
+                        : []
+                    }
+                    spellShieldedSquares={
+                      effectiveModeId === 'spell-chess'
+                        ? spellState.shielded.map((s) => s.square)
+                        : []
+                    }
+                    spellDisguisedColors={
+                      effectiveModeId === 'spell-chess'
+                        ? (['w', 'b'] as PieceColor[]).filter(
+                            (c) => spellState.peterDisguiseTurns[c] > 0
+                          )
+                        : []
+                    }
+                    spellViewerColor={
+                      effectiveModeId === 'spell-chess' ? spellActiveColor : null
+                    }
+                    spellVerifiedNotKing={
+                      effectiveModeId === 'spell-chess' ? spellState.verifiedNotKing : []
+                    }
+                    spellTargetSquares={
+                      effectiveModeId === 'spell-chess' ? spellTargetSquares : []
+                    }
+                    spellTeleportSelected={
+                      effectiveModeId === 'spell-chess' ? teleportFirstSquare : null
+                    }
+                    spellKingPockets={
+                      effectiveModeId === 'spell-chess'
+                        ? (['w', 'b'] as PieceColor[])
+                            .map((c) => spellState.kingPocket[c])
+                            .filter((kp): kp is NonNullable<typeof kp> => Boolean(kp))
+                            .map((kp) => ({
+                              color: kp.color,
+                              anchorSquare: kp.anchorSquare,
+                            }))
+                        : []
+                    }
+                    onCastSpellOnSquare={
+                      effectiveModeId === 'spell-chess'
+                        ? handleCastSpellOnSquare
+                        : undefined
+                    }
                   />
                 </div>
               </div>
+
+              {/* Spell Chess Mana & 7-Spell Deck Bar */}
+              {activeTab === 'play' &&
+                effectiveModeId === 'spell-chess' &&
+                !isOnlineMatch && (
+                  <SpellBar
+                    language={language}
+                    spellState={spellState}
+                    activeColor={spellActiveColor}
+                    canAct={spellCanAct}
+                    canCastExtraSquare={spellCanCastExtraSquare}
+                    activeSpellId={activeSpellId}
+                    teleportFirstSquare={teleportFirstSquare}
+                    onSelectSpell={handleSelectSpell}
+                    onCancelSpell={() => {
+                      setActiveSpellId(null);
+                      setTeleportFirstSquare(null);
+                    }}
+                    onReturnPocketKing={handleReturnPocketKing}
+                    canReturnPocketKing={spellCanReturnPocketKing}
+                  />
+                )}
 
               {/* Bottom Player Strip */}
               <div

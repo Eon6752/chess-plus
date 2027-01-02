@@ -119,6 +119,7 @@ export interface BotProfile {
 
 export type GameModeId =
   | 'standard'
+  | 'spell-chess'
   | 'fog-of-war'
   | 'crazyhouse'
   | 'king-of-the-hill'

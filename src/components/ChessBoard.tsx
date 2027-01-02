@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { BarChart3, CloudFog, Crown, RotateCcw, X } from 'lucide-react';
+import { BarChart3, CloudFog, Crown, RotateCcw, Shield, Snowflake, Sparkles, X } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
 import {
   AnnotationColor,
@@ -56,6 +56,15 @@ interface ChessBoardProps {
   onEditorRemovePiece: (square: string) => void;
   vfxEvent?: BoardVfxEvent | null;
   language?: 'ru' | 'en';
+  spellFrozenSquares?: string[];
+  spellShieldedSquares?: string[];
+  spellDisguisedColors?: PieceColor[];
+  spellViewerColor?: PieceColor | null;
+  spellVerifiedNotKing?: string[];
+  spellTargetSquares?: string[];
+  spellTeleportSelected?: string | null;
+  spellKingPockets?: { color: PieceColor; anchorSquare: string }[];
+  onCastSpellOnSquare?: (square: string) => void;
 }
 
 const ANNOTATION_HEX: Record<AnnotationColor, { arrow: string; square: string }> = {
@@ -112,6 +121,15 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onEditorRemovePiece,
   vfxEvent = null,
   language = 'ru',
+  spellFrozenSquares = [],
+  spellShieldedSquares = [],
+  spellDisguisedColors = [],
+  spellViewerColor = null,
+  spellVerifiedNotKing = [],
+  spellTargetSquares = [],
+  spellTeleportSelected = null,
+  spellKingPockets = [],
+  onCastSpellOnSquare,
 }) => {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const palette = BOARD_THEMES[boardTheme];
@@ -334,6 +352,17 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
       return;
     }
 
+    if (
+      !isEditorMode &&
+      onCastSpellOnSquare &&
+      spellTargetSquares.length > 0 &&
+      spellTargetSquares.includes(square)
+    ) {
+      onCastSpellOnSquare(square);
+      setSelectedSquare(null);
+      return;
+    }
+
     if (isEditorMode) {
       if (arrows.length > 0) onArrowsChange([]);
       if (highlights.length > 0) onHighlightsChange([]);
@@ -547,6 +576,23 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const isPremoveFrom = queuedPremove?.from === square;
             const isPremoveTo = queuedPremove?.to === square;
             const isDropTarget = !isEditorMode && dropTargets.includes(square);
+            const isSpellTarget = !isEditorMode && spellTargetSquares.includes(square);
+            const isSpellFrozen = !isEditorMode && spellFrozenSquares.includes(square);
+            const isSpellShielded = !isEditorMode && spellShieldedSquares.includes(square);
+            const isSpellVerifiedNotKing = !isEditorMode && spellVerifiedNotKing.includes(square);
+            const isTeleportPicked = !isEditorMode && spellTeleportSelected === square;
+            const pocketHere = !isEditorMode
+              ? spellKingPockets.find((kp) => kp.anchorSquare === square) || null
+              : null;
+            const isDisguisedKing = Boolean(
+              visiblePiece &&
+                visiblePiece.type === 'k' &&
+                spellDisguisedColors.includes(visiblePiece.color)
+            );
+            const renderedPiece: BoardPiece | undefined =
+              visiblePiece && isDisguisedKing
+                ? { color: visiblePiece.color, type: 'p' }
+                : visiblePiece;
 
             return (
               <div
@@ -560,7 +606,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     ? editorTool.kind === 'trash'
                       ? 'cursor-crosshair'
                       : 'cursor-pointer'
-                    : isDropTarget
+                    : isDropTarget || isSpellTarget
                     ? 'cursor-pointer'
                     : visiblePiece &&
                       (legalTargetsByFrom[square]?.length ||
@@ -587,6 +633,43 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 {isDropTarget && (
                   <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-10">
                     <div className="w-[34%] h-[34%] rounded-full bg-emerald-500/75 ring-2 ring-white/70 shadow-sm" />
+                  </div>
+                )}
+                {isSpellTarget && (
+                  <div className="absolute inset-0 pointer-events-none z-20 ring-inset ring-2 ring-[#5B4FE0] dark:ring-[#CBB7FF] bg-[#5B4FE0]/20 dark:bg-[#CBB7FF]/20 flex items-center justify-center">
+                    {!visiblePiece && (
+                      <Sparkles className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] animate-pulse" />
+                    )}
+                  </div>
+                )}
+                {isTeleportPicked && (
+                  <div className="absolute inset-0 pointer-events-none z-20 ring-inset ring-3 ring-violet-400 bg-violet-500/25" />
+                )}
+                {isSpellFrozen && (
+                  <div className="absolute inset-0 pointer-events-none z-20 ring-inset ring-2 ring-cyan-300/80 bg-cyan-400/22">
+                    <Snowflake className="absolute top-0.5 right-0.5 w-3.5 h-3.5 text-cyan-200 drop-shadow" />
+                  </div>
+                )}
+                {isSpellShielded && (
+                  <div className="absolute inset-0 pointer-events-none z-20 ring-inset ring-2 ring-amber-400/90 bg-amber-400/18">
+                    <Shield className="absolute top-0.5 right-0.5 w-3.5 h-3.5 text-amber-300 drop-shadow" />
+                  </div>
+                )}
+                {isSpellVerifiedNotKing && (
+                  <span
+                    title={language === 'ru' ? 'Проверено: обычная пешка' : 'Verified: normal pawn'}
+                    className="absolute top-0.5 right-0.5 z-25 px-1 rounded-full bg-sky-600/90 text-white text-[8px] font-mono font-bold pointer-events-none"
+                  >
+                    ✓
+                  </span>
+                )}
+                {pocketHere && (
+                  <div
+                    title={language === 'ru' ? 'Король в запасной клетке (+1 поле)' : 'King hiding in Extra Edge Square'}
+                    className="absolute bottom-0.5 left-0.5 z-30 flex items-center gap-0.5 px-1 py-0.5 rounded-lg bg-emerald-500/95 text-white text-[9px] font-bold shadow-lg ring-2 ring-white/80 pointer-events-none"
+                  >
+                    <Crown className="w-2.5 h-2.5" />
+                    <span>+1</span>
                   </div>
                 )}
                 {isLastMove && (
@@ -679,15 +762,20 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   </span>
                 )}
 
-                {visiblePiece && (
+                {renderedPiece && (
                   <div
                     key={shouldAnimate ? `${square}-${lastMove?.key}` : square}
                     style={shouldAnimate ? getSlideStyle(square) : undefined}
-                    className={`w-[84%] h-[84%] pointer-events-none drop-shadow-[0_1.5px_1.5px_rgba(0,0,0,0.22)] ${
+                    className={`relative w-[84%] h-[84%] pointer-events-none drop-shadow-[0_1.5px_1.5px_rgba(0,0,0,0.22)] ${
                       isDraggingOrigin ? 'opacity-25 scale-95' : ''
                     } ${shouldAnimate ? 'animate-piece-move' : ''}`}
                   >
-                    <PieceSvg piece={visiblePiece} />
+                    <PieceSvg piece={renderedPiece} />
+                    {isDisguisedKing && spellViewerColor === visiblePiece?.color && (
+                      <span className="absolute -top-0.5 -left-0.5 w-4 h-4 rounded-full bg-amber-400 text-black flex items-center justify-center shadow ring-1 ring-black/40">
+                        <Crown className="w-2.5 h-2.5" />
+                      </span>
+                    )}
                   </div>
                 )}
 
