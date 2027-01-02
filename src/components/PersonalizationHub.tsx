@@ -6,6 +6,7 @@ import {
   Loader2,
   Lock,
   Moon,
+  Sparkles,
   Sun,
   Swords,
   Volume2,
@@ -49,6 +50,8 @@ interface PersonalizationHubProps {
   onPurchaseAvatar: (id: AvatarId) => Promise<void>;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  editVfxEnabled: boolean;
+  onToggleEditVfx: () => void;
   onToggleLanguage: () => void;
   profile: UserProfile | null;
   t: TranslationDict;
@@ -78,6 +81,8 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
   onPurchaseAvatar,
   soundEnabled,
   onToggleSound,
+  editVfxEnabled,
+  onToggleEditVfx,
   onToggleLanguage,
   profile,
   t,
@@ -668,6 +673,36 @@ export const PersonalizationHub: React.FC<PersonalizationHubProps> = ({
           {/* Quick Preferences: Sound & Language */}
           <div className="studio-card lg:col-span-5 rounded-[24px] p-5 sm:p-6 flex flex-col justify-between gap-3">
             <div className="space-y-3">
+              {/* Chess Edit VFX Animations Toggle */}
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-indigo-500/10 dark:border-white/[0.07]">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold flex items-center gap-1.5">
+                    <span>
+                      {language === 'ru'
+                        ? 'Эффекты эдитов (VFX)'
+                        : 'Chess Edit Animations (VFX)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    {language === 'ru'
+                      ? 'Вспышки, частицы и удары при взятиях, шахах, рокировке и мате'
+                      : 'Sparks, shockwaves & hit-shake on captures, checks, castling & mate'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleEditVfx}
+                  aria-pressed={editVfxEnabled}
+                  className={`tactile-press w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition ${
+                    editVfxEnabled
+                      ? 'bg-[#D2F66A] text-[#111218] dark:bg-[#CBB7FF]/20 dark:text-[#CBB7FF]'
+                      : 'bg-zinc-200/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4" />
+                </button>
+              </div>
+
               <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-white/80 dark:bg-black/30 border border-indigo-500/10 dark:border-white/[0.07]">
                 <div className="min-w-0">
                   <div className="text-sm font-semibold">{t.personalize.soundLabel}</div>

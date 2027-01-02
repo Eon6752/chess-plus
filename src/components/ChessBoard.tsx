@@ -15,6 +15,7 @@ import {
 import { CLASSIFICATION_META } from '../utils/analysisEngine';
 import { FILES, RANKS } from '../utils/fenEditor';
 import { HILL_SQUARES } from '../utils/variantEngine';
+import { BoardVfxEvent, BoardVfxOverlay } from './BoardVfxOverlay';
 import { PieceSvg } from './ChessPieces';
 
 interface ChessBoardProps {
@@ -53,6 +54,8 @@ interface ChessBoardProps {
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => boolean;
   onEditorSquareAction: (square: string, action: { type: 'applyTool' } | { type: 'movePiece'; from: string }) => void;
   onEditorRemovePiece: (square: string) => void;
+  vfxEvent?: BoardVfxEvent | null;
+  language?: 'ru' | 'en';
 }
 
 const ANNOTATION_HEX: Record<AnnotationColor, { arrow: string; square: string }> = {
@@ -107,6 +110,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onPlayMove,
   onEditorSquareAction,
   onEditorRemovePiece,
+  vfxEvent = null,
+  language = 'ru',
 }) => {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const palette = BOARD_THEMES[boardTheme];
@@ -472,12 +477,27 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     };
   };
 
+  const boardShakeClass =
+    vfxEvent?.kind === 'checkmate'
+      ? 'vfx-board-mate-shake'
+      : vfxEvent?.kind === 'queen-capture' ||
+        vfxEvent?.kind === 'capture' ||
+        vfxEvent?.kind === 'check'
+      ? 'vfx-board-hit'
+      : '';
+
   return (
     <div
       ref={boardRef}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative w-full aspect-square select-none touch-none rounded-none sm:rounded-xl overflow-hidden shadow-xl shadow-zinc-900/10 dark:shadow-black/50 ${palette.borderClass}`}
+      className={`relative w-full aspect-square select-none touch-none rounded-none sm:rounded-xl overflow-hidden shadow-xl shadow-zinc-900/10 dark:shadow-black/50 ${palette.borderClass} ${boardShakeClass}`}
     >
+      {/* Chess Edit VFX Overlay (Shockwaves, Sparks, Kinetic Slams) */}
+      <BoardVfxOverlay
+        event={vfxEvent}
+        orientation={orientation}
+        language={language}
+      />
       {/* 8x8 Squares Grid */}
       <div className="grid grid-cols-8 grid-rows-8 w-full h-full">
         {displayRanks.map((rank, rowIdx) =>

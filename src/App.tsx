@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Chess } from 'chess.js';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { ArrowLeftRight, Coins, Compass, Download, Eraser, Flame, HelpCircle, Info, RefreshCw, SlidersHorizontal, WifiOff, X } from 'lucide-react';
+import { BoardVfxEvent } from './components/BoardVfxOverlay';
 import { ChessBoard } from './components/ChessBoard';
 import { PieceSvg, PieceThemeContext } from './components/ChessPieces';
 import { EvalBar } from './components/EvalBar';
@@ -398,6 +399,13 @@ export const App: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     return localStorage.getItem('chessplus_sound') !== 'off';
   });
+
+  const [editVfxEnabled, setEditVfxEnabled] = useState<boolean>(() => {
+    return localStorage.getItem('chessplus_edit_vfx') !== 'off';
+  });
+
+  const [vfxEvent, setVfxEvent] = useState<BoardVfxEvent | null>(null);
+  const lastVfxSignatureRef = useRef<string>('');
 
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -3472,6 +3480,57 @@ export const App: React.FC = () => {
     }
   }, [pieceTheme]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('chessplus_edit_vfx', editVfxEnabled ? 'on' : 'off');
+    } catch {
+      // ignore
+    }
+  }, [editVfxEnabled]);
+
+  // Trigger Chess-Edit VFX (capture shockwaves, sparks, check flash, castle beam, promotion, checkmate!)
+  useEffect(() => {
+    if (!editVfxEnabled || isEditorMode || serializedMoves.length === 0) {
+      lastVfxSignatureRef.current = `${startFen}|${serializedMoves.length}`;
+      return;
+    }
+    if (activePly !== serializedMoves.length) return;
+    const sig = `${startFen}|${serializedMoves.length}`;
+    if (sig === lastVfxSignatureRef.current) return;
+    lastVfxSignatureRef.current = sig;
+
+    const lastMove = serializedMoves[serializedMoves.length - 1];
+    if (!lastMove) return;
+
+    let kind: BoardVfxEvent['kind'] | null = null;
+    let targetSquare = lastMove.to;
+
+    if (lastMove.san.includes('#')) {
+      kind = 'checkmate';
+      targetSquare = kingInCheckSquare || lastMove.to;
+    } else if (lastMove.promotion || lastMove.san.includes('=')) {
+      kind = 'promotion';
+    } else if (lastMove.san.includes('+')) {
+      kind = 'check';
+      targetSquare = kingInCheckSquare || lastMove.to;
+    } else if (lastMove.captured === 'q') {
+      kind = 'queen-capture';
+    } else if (lastMove.san.startsWith('O-O')) {
+      kind = 'castle';
+    } else if (lastMove.captured || lastMove.san.includes('x')) {
+      kind = 'capture';
+    }
+
+    if (!kind) return;
+    const evId = Date.now() + Math.floor(Math.random() * 1000);
+    setVfxEvent({ id: evId, kind, square: targetSquare });
+
+    const timer = window.setTimeout(() => {
+      setVfxEvent((curr) => (curr && curr.id === evId ? null : curr));
+    }, 980);
+    return () => window.clearTimeout(timer);
+  }, [editVfxEnabled, isEditorMode, startFen, serializedMoves, activePly, kingInCheckSquare]);
+
   return (
     <PieceThemeContext.Provider value={pieceTheme}>
     <div className="studio-canvas h-[100dvh] w-full flex flex-col lg:flex-row text-zinc-900 dark:text-zinc-100 overflow-hidden">
@@ -3687,6 +3746,8 @@ export const App: React.FC = () => {
           onPurchaseAvatar={handlePurchaseAvatar}
           soundEnabled={soundEnabled}
           onToggleSound={() => setSoundEnabled((v) => !v)}
+          editVfxEnabled={editVfxEnabled}
+          onToggleEditVfx={() => setEditVfxEnabled((v) => !v)}
           onToggleLanguage={() => setLanguage((prev) => (prev === 'ru' ? 'en' : 'ru'))}
           profile={profile}
           t={t}
@@ -4054,6 +4115,8 @@ export const App: React.FC = () => {
                     onPlayMove={handlePlayMove}
                     onEditorSquareAction={handleEditorSquareAction}
                     onEditorRemovePiece={handleEditorRemovePiece}
+                    vfxEvent={editVfxEnabled ? vfxEvent : null}
+                    language={language}
                   />
                 </div>
               </div>
