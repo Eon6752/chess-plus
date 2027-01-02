@@ -422,6 +422,8 @@ export const App: React.FC = () => {
   const [vfxEvent, setVfxEvent] = useState<BoardVfxEvent | null>(null);
   const lastVfxSignatureRef = useRef<string>('');
   const [spellState, setSpellState] = useState<SpellChessState>(() => createInitialSpellState());
+  const spellStateRef = useRef<SpellChessState>(spellState);
+  spellStateRef.current = spellState;
   const [activeSpellId, setActiveSpellId] = useState<SpellId | null>(null);
   const [teleportFirstSquare, setTeleportFirstSquare] = useState<string | null>(null);
   const [spellCutIn, setSpellCutIn] = useState<SpellCutInEvent | null>(null);
@@ -1825,7 +1827,7 @@ export const App: React.FC = () => {
   const commitExecutedMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (effectiveModeId === 'spell-chess') {
-        const res = executeSpellBoardMove(latestFen, from, to, spellState, promotion);
+        const res = executeSpellBoardMove(latestFen, from, to, spellStateRef.current, promotion);
         if (!res) return false;
 
         const nextSerialized: SerializedMove = {
@@ -1839,6 +1841,7 @@ export const App: React.FC = () => {
         const updatedFens = [...fensByPly, res.nextFen];
         const over = res.winner !== null;
 
+        spellStateRef.current = res.nextSpellState;
         setSpellState(res.nextSpellState);
         setActiveSpellId(null);
         setTeleportFirstSquare(null);
@@ -1847,11 +1850,34 @@ export const App: React.FC = () => {
         setActivePly(updatedMoves.length);
         if (over) setPostGameModalDismissed(false);
 
+        if (res.explodedSquares.length > 0) {
+          setVfxEvent({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            kind: 'queen-capture',
+            square: res.explodedSquares[0],
+          });
+        }
+
+        if (res.revealedPeterKing) {
+          const cutId = Date.now() + Math.floor(Math.random() * 1000);
+          setSpellCutIn({
+            id: cutId,
+            spellId: 'peter-gambit',
+            caster: parsePseudoFen(latestFen).turn,
+            title: { ru: 'КОРОЛЬ РАСКРЫЛ СЕБЯ!', en: 'KING REVEALED!' },
+            subtitle: {
+              ru: 'Потайной король сделал королевский ход и сбросил маскировку!',
+              en: 'The hidden King made a King move and broke disguise!',
+            },
+          });
+          window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 1800);
+        }
+
         playSoundForEvent({
           isOver: over,
           isCheck: res.san.includes('+'),
           isCastle: res.san.startsWith('O-O'),
-          isCapture: Boolean(res.captured),
+          isCapture: Boolean(res.captured) || res.explodedSquares.length > 0,
         });
         return true;
       }
@@ -2944,15 +2970,27 @@ export const App: React.FC = () => {
     setIsBotThinking(true);
     const fenAtRequest = latestFen;
 
-    // 0. Spell Chess AI Bot (casts Freeze, Extra Square, Peter I Gambit + smart moves!)
+    // 0. Spell Chess AI Bot (Archmage 'spell-master' uses all 9 spells smartly!)
     if (effectiveModeId === 'spell-chess') {
       const timer = window.setTimeout(() => {
         const parsed = parsePseudoFen(fenAtRequest);
         const botCol = parsed.turn;
         const humanCol: PieceColor = botCol === 'w' ? 'b' : 'w';
+        const isArchmage = selectedBot.id === 'spell-master';
         let workingFen = fenAtRequest;
-        let workingSpell = spellState;
+        let workingSpell = spellStateRef.current;
 
+        const fireBotCutIn = (
+          spellId: SpellId,
+          title: { ru: string; en: string },
+          subtitle: { ru: string; en: string }
+        ) => {
+          const cutId = Date.now() + Math.floor(Math.random() * 1000);
+          setSpellCutIn({ id: cutId, spellId, caster: botCol, title, subtitle });
+          window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 2000);
+        };
+
+        // 1. Return pocket King if safe
         const botPocket = workingSpell.kingPocket[botCol];
         if (botPocket && !parsed.pieces[botPocket.anchorSquare]) {
           const nextPieces = {
@@ -2964,11 +3002,13 @@ export const App: React.FC = () => {
             ...serializedMoves,
             { from: botPocket.anchorSquare, to: botPocket.anchorSquare, san: `K${botPocket.anchorSquare}!` },
           ];
-          setSpellState({
+          const nextSpell: SpellChessState = {
             ...workingSpell,
             kingPocket: { ...workingSpell.kingPocket, [botCol]: null },
             quickSpellUsedThisTurn: false,
-          });
+          };
+          spellStateRef.current = nextSpell;
+          setSpellState(nextSpell);
           setSerializedMoves(nextMoves);
           setFensByPly([...fensByPly, nextFen]);
           setActivePly(nextMoves.length);
@@ -2978,6 +3018,8 @@ export const App: React.FC = () => {
 
         const botKingSq = findKingSquare(parsed.pieces, botCol);
         const botKingEdge = botKingSq ? getEdgeForSquare(botKingSq) : null;
+
+        // 2. Quick Spell: Extra Square if King is attacked on edge
         if (
           botKingSq &&
           botKingEdge &&
@@ -2997,24 +3039,113 @@ export const App: React.FC = () => {
             },
             quickSpellUsedThisTurn: true,
           };
-          const cutId = Date.now();
-          setSpellCutIn({
-            id: cutId,
-            spellId: 'extra-square',
-            caster: botCol,
-            title: { ru: 'ЗАПАСНОЙ ВЫХОД!', en: 'EXTRA SQUARE!' },
-            subtitle: {
+          fireBotCutIn(
+            'extra-square',
+            { ru: 'ЗАПАСНОЙ ВЫХОД!', en: 'EXTRA SQUARE!' },
+            {
               ru: `Соперник спрятал короля с ${botKingSq} за край доски!`,
               en: `Opponent hid their King off-board from ${botKingSq}!`,
-            },
-          });
-          window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 1300);
+            }
+          );
         } else if (
-          workingSpell.mana[botCol] >= 6 &&
+          // 3. Archmage Quick Spell: KGB Interrogate if player is disguised under Peter I!
+          isArchmage &&
+          !workingSpell.quickSpellUsedThisTurn &&
+          workingSpell.mana[botCol] >= 2 &&
+          workingSpell.peterDisguiseTurns[humanCol] > 0
+        ) {
+          const suspects = Object.entries(parsed.pieces)
+            .filter(
+              ([sq, p]) =>
+                p.color === humanCol &&
+                (p.type === 'p' || p.type === 'k') &&
+                !workingSpell.verifiedNotKing.includes(sq)
+            )
+            .map(([sq]) => sq);
+          if (suspects.length > 0) {
+            const targetSq = suspects[Math.floor(Math.random() * suspects.length)];
+            const foundKing = parsed.pieces[targetSq]?.type === 'k';
+            workingSpell = {
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 2 },
+              peterDisguiseTurns: foundKing
+                ? { ...workingSpell.peterDisguiseTurns, [humanCol]: 0 }
+                : workingSpell.peterDisguiseTurns,
+              decoyKingSquare: foundKing
+                ? { ...workingSpell.decoyKingSquare, [humanCol]: null }
+                : workingSpell.decoyKingSquare,
+              verifiedNotKing: foundKing
+                ? workingSpell.verifiedNotKing
+                : [...workingSpell.verifiedNotKing, targetSq],
+              quickSpellUsedThisTurn: true,
+            };
+            fireBotCutIn(
+              'interrogate',
+              foundKing
+                ? { ru: 'АРХИМАГ РАЗОБЛАЧИЛ КОРОЛЯ!', en: 'ARCHMAGE UNMASKED KING!' }
+                : { ru: 'ДОПРОС АРХИМАГА', en: 'ARCHMAGE INTERROGATION' },
+              foundKing
+                ? {
+                    ru: `Архимаг нашёл короля на ${targetSq}!`,
+                    en: `Archmage found your King on ${targetSq}!`,
+                  }
+                : {
+                    ru: `Архимаг проверил пешку на ${targetSq} — мимо!`,
+                    en: `Archmage inspected ${targetSq} — ordinary pawn.`,
+                  }
+            );
+          }
+        } else if (
+          // 4. Ultimate: Genghis Khan's Horde (9 mana — spawns up to 8 knights on 3rd/6th rank!)
+          workingSpell.mana[botCol] >= 9 &&
+          Math.random() < (isArchmage ? 0.72 : 0.35)
+        ) {
+          const hordeRank = botCol === 'w' ? '3' : '6';
+          const emptyHordeSquares = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+            .map((f) => `${f}${hordeRank}`)
+            .filter((sq) => !parsed.pieces[sq]);
+          if (emptyHordeSquares.length >= 3) {
+            const nextPieces = { ...parsed.pieces };
+            const newTempKnights = [...workingSpell.tempHordeKnights];
+            for (const sq of emptyHordeSquares) {
+              nextPieces[sq] = { color: botCol, type: 'n' };
+              newTempKnights.push({ square: sq, owner: botCol });
+            }
+            const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, parsed.castling);
+            const nextMoves = [
+              ...serializedMoves,
+              { from: emptyHordeSquares[0], to: emptyHordeSquares[0], san: 'Чингисхан!' },
+            ];
+            const nextSpell: SpellChessState = {
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 9 },
+              tempHordeKnights: newTempKnights,
+              quickSpellUsedThisTurn: false,
+            };
+            spellStateRef.current = nextSpell;
+            setSpellState(nextSpell);
+            setSerializedMoves(nextMoves);
+            setFensByPly([...fensByPly, nextFen]);
+            setActivePly(nextMoves.length);
+            soundEngine.play('gameStart');
+            fireBotCutIn(
+              'genghis-horde',
+              { ru: 'ДЕБЮТ ЧИНГИСХАНА!', en: "GENGHIS KHAN'S HORDE!" },
+              {
+                ru: `Орда из ${emptyHordeSquares.length} коней ворвалась на ${hordeRank}-ю линию на 1 ход!`,
+                en: `${emptyHordeSquares.length} Horde Knights charged rank ${hordeRank} for 1 turn!`,
+              }
+            );
+            setIsBotThinking(false);
+            return;
+          }
+        } else if (
+          // 5. Ultimate: Peter I's Gambit (8 mana — swaps King with a friendly pawn!)
+          workingSpell.mana[botCol] >= 8 &&
           workingSpell.peterDisguiseTurns[botCol] === 0 &&
           !workingSpell.kingPocket[botCol] &&
           botKingSq &&
-          Math.random() < 0.32
+          Math.random() < (isArchmage ? 0.55 : 0.25)
         ) {
           const botPawns = Object.entries(parsed.pieces)
             .filter(([, p]) => p.color === botCol && p.type === 'p')
@@ -3027,57 +3158,140 @@ export const App: React.FC = () => {
             const nextCastling =
               parsed.castling.replace(botCol === 'w' ? /[KQ]/g : /[kq]/g, '') || '-';
             const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, nextCastling);
-            // Highlight ONLY the King's old square (decoy King stays visible there, hiding swapSq!)
             const nextMoves = [
               ...serializedMoves,
               { from: botKingSq, to: botKingSq, san: 'Пётр I!' },
             ];
-            setSpellState({
+            const nextSpell: SpellChessState = {
               ...workingSpell,
-              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 6 },
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 8 },
               peterDisguiseTurns: { ...workingSpell.peterDisguiseTurns, [botCol]: 4 },
               decoyKingSquare: { ...workingSpell.decoyKingSquare, [botCol]: botKingSq },
               quickSpellUsedThisTurn: false,
-            });
+            };
+            spellStateRef.current = nextSpell;
+            setSpellState(nextSpell);
             setSerializedMoves(nextMoves);
             setFensByPly([...fensByPly, nextFen]);
             setActivePly(nextMoves.length);
-            const cutId = Date.now();
-            setSpellCutIn({
-              id: cutId,
-              spellId: 'peter-gambit',
-              caster: botCol,
-              image: './icons/spell-peter1.jpg',
-              title: { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
-              subtitle: {
+            soundEngine.play('gameStart');
+            fireBotCutIn(
+              'peter-gambit',
+              { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
+              {
                 ru: 'Король подменил себя пешкой и скрылся! Используйте «Допрос КГБ»!',
                 en: 'Enemy King left a decoy and hid among pawns! Use Interrogate!',
-              },
-            });
-            window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 2150);
+              }
+            );
             setIsBotThinking(false);
             return;
           }
         } else if (
+          // 6. Quick Spell: Bombardment (4 mana) — Archmage targets high-value enemy piece!
           !workingSpell.quickSpellUsedThisTurn &&
-          workingSpell.mana[botCol] >= 3 &&
-          Math.random() < 0.35
+          workingSpell.mana[botCol] >= 4 &&
+          Math.random() < (isArchmage ? 0.55 : 0.2)
         ) {
-          const enemyTargets = Object.entries(parsed.pieces)
-            .filter(([, p]) => p.color === humanCol && p.type !== 'k' && p.type !== 'p')
-            .map(([sq]) => sq);
-          if (enemyTargets.length > 0) {
-            const freezeSq = enemyTargets[Math.floor(Math.random() * enemyTargets.length)];
+          const priorityTargets = Object.entries(parsed.pieces)
+            .filter(
+              ([sq, p]) =>
+                p.color === humanCol &&
+                !workingSpell.pendingBombs.some((b) => b.square === sq) &&
+                (p.type === 'q' || p.type === 'r' || p.type === 'k' || p.type === 'b' || p.type === 'n')
+            )
+            .sort(([, a], [, b]) => {
+              const order: Record<PieceRole, number> = { k: 6, q: 5, r: 4, b: 3, n: 3, p: 1 };
+              return order[b.type] - order[a.type];
+            });
+          if (priorityTargets.length > 0) {
+            const [bombSq] = priorityTargets[0];
             workingSpell = {
               ...workingSpell,
-              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 3 },
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 4 },
+              pendingBombs: [
+                ...workingSpell.pendingBombs,
+                { square: bombSq, turnsLeft: 2, caster: botCol },
+              ],
+              quickSpellUsedThisTurn: true,
+            };
+            fireBotCutIn(
+              'bombardment',
+              { ru: 'БОМБАРДИРОВКА!', en: 'BOMBARDMENT!' },
+              {
+                ru: `Прицел на клетке ${bombSq}! Уведите фигуру за 2 хода!`,
+                en: `Target locked on ${bombSq}! Evacuate within 2 turns!`,
+              }
+            );
+          }
+        } else if (
+          // 7. Quick Spell: Freeze (5 mana) on enemy's strongest non-King piece
+          !workingSpell.quickSpellUsedThisTurn &&
+          workingSpell.mana[botCol] >= 5 &&
+          Math.random() < (isArchmage ? 0.5 : 0.25)
+        ) {
+          const enemyTargets = Object.entries(parsed.pieces)
+            .filter(
+              ([sq, p]) =>
+                p.color === humanCol &&
+                p.type !== 'k' &&
+                p.type !== 'p' &&
+                !workingSpell.frozen.some((f) => f.square === sq)
+            )
+            .sort(([, a], [, b]) => {
+              const order: Record<PieceRole, number> = { q: 5, r: 4, b: 3, n: 3, p: 1, k: 0 };
+              return order[b.type] - order[a.type];
+            });
+          if (enemyTargets.length > 0) {
+            const [freezeSq] = enemyTargets[0];
+            workingSpell = {
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 5 },
               frozen: [...workingSpell.frozen, { square: freezeSq, owner: humanCol }],
               quickSpellUsedThisTurn: true,
             };
+            fireBotCutIn(
+              'freeze',
+              { ru: 'ЗАМОРОЗКА!', en: 'FROZEN!' },
+              {
+                ru: `Соперник заморозил вашу фигуру на ${freezeSq}!`,
+                en: `Opponent froze your piece on ${freezeSq}!`,
+              }
+            );
+          }
+        } else if (
+          // 8. Quick Spell: Shield (3 mana) on Archmage's Queen or Rook
+          isArchmage &&
+          !workingSpell.quickSpellUsedThisTurn &&
+          workingSpell.mana[botCol] >= 3 &&
+          Math.random() < 0.4
+        ) {
+          const myValuables = Object.entries(parsed.pieces)
+            .filter(
+              ([sq, p]) =>
+                p.color === botCol &&
+                (p.type === 'q' || p.type === 'r') &&
+                !workingSpell.shielded.some((s) => s.square === sq)
+            );
+          if (myValuables.length > 0) {
+            const [shieldSq] = myValuables[0];
+            workingSpell = {
+              ...workingSpell,
+              mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 3 },
+              shielded: [...workingSpell.shielded, { square: shieldSq, owner: botCol }],
+              quickSpellUsedThisTurn: true,
+            };
+            fireBotCutIn(
+              'shield',
+              { ru: 'ЩИТ АРХИМАГА!', en: 'AEGIS SHIELD!' },
+              {
+                ru: `Фигура соперника на ${shieldSq} защищена щитом на 1 ход!`,
+                en: `Enemy piece on ${shieldSq} is shielded for 1 turn!`,
+              }
+            );
           }
         }
 
-        const chosen = pickSpellBotMove(workingFen, workingSpell);
+        const chosen = pickSpellBotMove(workingFen, workingSpell, isArchmage);
         if (chosen) {
           const res = executeSpellBoardMove(
             workingFen,
@@ -3097,16 +3311,34 @@ export const App: React.FC = () => {
                 captured: res.captured,
               },
             ];
+            spellStateRef.current = res.nextSpellState;
             setSpellState(res.nextSpellState);
             setSerializedMoves(nextMoves);
             setFensByPly([...fensByPly, res.nextFen]);
             setActivePly(nextMoves.length);
             if (res.winner) setPostGameModalDismissed(false);
+            if (res.explodedSquares.length > 0) {
+              setVfxEvent({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                kind: 'queen-capture',
+                square: res.explodedSquares[0],
+              });
+            }
+            if (res.revealedPeterKing) {
+              fireBotCutIn(
+                'peter-gambit',
+                { ru: 'КОРОЛЬ РАСКРЫЛ СЕБЯ!', en: 'KING REVEALED!' },
+                {
+                  ru: 'Потайной король соперника сделал королевский ход и раскрылся!',
+                  en: 'Enemy hidden King made a King move and broke disguise!',
+                }
+              );
+            }
             playSoundForEvent({
               isOver: res.winner !== null,
               isCheck: res.san.includes('+'),
               isCastle: res.san.startsWith('O-O'),
-              isCapture: Boolean(res.captured),
+              isCapture: Boolean(res.captured) || res.explodedSquares.length > 0,
             });
           }
         }
@@ -3282,10 +3514,13 @@ export const App: React.FC = () => {
   const handleSelectModeAndStart = useCallback(
     (nextMode: GameModeId) => {
       setSelectedModeId(nextMode);
+      if (nextMode === 'spell-chess' && selectedBot.styleTag !== 'human') {
+        setSelectedBotId('spell-master');
+      }
       startFreshLocalGame(STANDARD_START_FEN, playerColor, false, nextMode);
       setActiveTab('play');
     },
-    [playerColor, startFreshLocalGame]
+    [playerColor, selectedBot.styleTag, startFreshLocalGame]
   );
 
   const handleResignOrFinishGame = () => {
@@ -3920,6 +4155,18 @@ export const App: React.FC = () => {
           if (!pieces[sq]) targets.push(sq);
         }
       }
+    } else if (activeSpellId === 'bombardment') {
+      const bombed = new Set(spellState.pendingBombs.map((b) => b.square));
+      for (const f of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+        for (const r of ['1', '2', '3', '4', '5', '6', '7', '8']) {
+          const sq = `${f}${r}`;
+          if (!bombed.has(sq)) targets.push(sq);
+        }
+      }
+    } else if (activeSpellId === 'peter-gambit') {
+      for (const [sq, p] of Object.entries(pieces)) {
+        if (p.color === spellActiveColor && p.type === 'p') targets.push(sq);
+      }
     } else if (activeSpellId === 'teleport') {
       for (const [sq, p] of Object.entries(pieces)) {
         if (
@@ -3938,6 +4185,7 @@ export const App: React.FC = () => {
     latestFen,
     spellActiveColor,
     spellState.peterDisguiseTurns,
+    spellState.pendingBombs,
     teleportFirstSquare,
   ]);
 
@@ -3996,56 +4244,51 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Instant Spell 2: Peter I's Gambit (Ultimate — consumes turn, highlights ONLY old King square with decoy King!)
-      if (spellId === 'peter-gambit') {
-        const kSq = findKingSquare(parsed.pieces, spellActiveColor);
-        if (!kSq || spellState.kingPocket[spellActiveColor]) return;
-        const friendlyPawns = Object.entries(parsed.pieces)
-          .filter(([, p]) => p.color === spellActiveColor && p.type === 'p')
-          .map(([sq]) => sq);
+      // Instant Spell 2: Genghis Khan's Horde (Ultimate — spawns up to 8 temporary Knights on 3rd/6th rank!)
+      if (spellId === 'genghis-horde') {
+        const hordeRank = spellActiveColor === 'w' ? '3' : '6';
+        const emptySquares = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+          .map((f) => `${f}${hordeRank}`)
+          .filter((sq) => !parsed.pieces[sq]);
+        if (emptySquares.length === 0) return;
+
         const nextPieces = { ...parsed.pieces };
-        if (friendlyPawns.length > 0) {
-          const destSq = friendlyPawns[Math.floor(Math.random() * friendlyPawns.length)];
-          nextPieces[destSq] = { color: spellActiveColor, type: 'k' };
-          nextPieces[kSq] = { color: spellActiveColor, type: 'p' };
-        }
-        const nextCastling =
-          parsed.castling.replace(spellActiveColor === 'w' ? /[KQ]/g : /[kq]/g, '') || '-';
-        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, nextCastling);
+        const addedKnights = emptySquares.map((sq) => {
+          nextPieces[sq] = { color: spellActiveColor, type: 'n' as PieceRole };
+          return { square: sq, owner: spellActiveColor };
+        });
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, parsed.castling);
         const nextMoves = [
           ...serializedMoves,
-          { from: kSq, to: kSq, san: 'Пётр I!' },
+          { from: emptySquares[0], to: emptySquares[0], san: 'Чингисхан!' },
         ];
-        setSpellState((prev) => ({
-          ...prev,
-          mana: {
-            ...prev.mana,
-            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
-          },
-          peterDisguiseTurns: {
-            ...prev.peterDisguiseTurns,
-            [spellActiveColor]: 4,
-          },
-          decoyKingSquare: {
-            ...prev.decoyKingSquare,
-            [spellActiveColor]: friendlyPawns.length > 0 ? kSq : null,
-          },
-          quickSpellUsedThisTurn: false,
-        }));
+        setSpellState((prev) => {
+          const next: SpellChessState = {
+            ...prev,
+            mana: {
+              ...prev.mana,
+              [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+            },
+            tempHordeKnights: [...prev.tempHordeKnights, ...addedKnights],
+            quickSpellUsedThisTurn: false,
+          };
+          spellStateRef.current = next;
+          return next;
+        });
         setSerializedMoves(nextMoves);
         setFensByPly([...fensByPly, nextFen]);
         setActivePly(nextMoves.length);
         setActiveSpellId(null);
         soundEngine.play('gameStart');
         triggerSpellCutIn(
-          'peter-gambit',
+          'genghis-horde',
           spellActiveColor,
-          { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
+          { ru: 'ДЕБЮТ ЧИНГИСХАНА!', en: "GENGHIS KHAN'S HORDE!" },
           {
-            ru: 'Король скрылся среди пешек на 4 хода и ходит только как пешка!',
-            en: 'King disguised among pawns for 4 turns—moves only like a Pawn!',
+            ru: `На ${hordeRank}-ю линию призвано ${emptySquares.length} коней Орды на 1 ход!`,
+            en: `Summoned ${emptySquares.length} Horde Knights on rank ${hordeRank} for 1 turn!`,
           },
-          './icons/spell-peter1.jpg'
+          './icons/spell-genghis.jpg'
         );
         return;
       }
@@ -4115,16 +4358,112 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (activeSpellId === 'freeze') {
-        setSpellState((prev) => ({
-          ...prev,
-          mana: {
-            ...prev.mana,
-            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+      if (activeSpellId === 'bombardment') {
+        setSpellState((prev) => {
+          const next: SpellChessState = {
+            ...prev,
+            mana: {
+              ...prev.mana,
+              [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+            },
+            pendingBombs: [
+              ...prev.pendingBombs,
+              { square, turnsLeft: 2, caster: spellActiveColor },
+            ],
+            quickSpellUsedThisTurn: true,
+          };
+          spellStateRef.current = next;
+          return next;
+        });
+        setActiveSpellId(null);
+        soundEngine.play('check');
+        triggerSpellCutIn(
+          'bombardment',
+          spellActiveColor,
+          { ru: 'БОМБАРДИРОВКА!', en: 'BOMBARDMENT!' },
+          {
+            ru: `Клетка ${square} взорвётся через 2 хода соперника — пора уходить!`,
+            en: `Square ${square} detonates in 2 turns—evacuate now!`,
           },
-          frozen: [...prev.frozen, { square, owner: enemy }],
-          quickSpellUsedThisTurn: true,
-        }));
+          './icons/spell-bombardment.jpg'
+        );
+        return;
+      }
+
+      if (activeSpellId === 'peter-gambit') {
+        const kSq = findKingSquare(parsed.pieces, spellActiveColor);
+        const chosenPawn = parsed.pieces[square];
+        if (
+          !kSq ||
+          spellStateRef.current.kingPocket[spellActiveColor] ||
+          !chosenPawn ||
+          chosenPawn.color !== spellActiveColor ||
+          chosenPawn.type !== 'p'
+        ) {
+          return;
+        }
+        const nextPieces = { ...parsed.pieces };
+        nextPieces[square] = { color: spellActiveColor, type: 'k' };
+        nextPieces[kSq] = { color: spellActiveColor, type: 'p' };
+        const nextCastling =
+          parsed.castling.replace(spellActiveColor === 'w' ? /[KQ]/g : /[kq]/g, '') || '-';
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, nextCastling);
+        const nextMoves = [
+          ...serializedMoves,
+          { from: kSq, to: kSq, san: 'Пётр I!' },
+        ];
+        setSpellState((prev) => {
+          const next: SpellChessState = {
+            ...prev,
+            mana: {
+              ...prev.mana,
+              [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+            },
+            peterDisguiseTurns: {
+              ...prev.peterDisguiseTurns,
+              [spellActiveColor]: 4,
+            },
+            decoyKingSquare: {
+              ...prev.decoyKingSquare,
+              [spellActiveColor]: kSq,
+            },
+            quickSpellUsedThisTurn: false,
+          };
+          spellStateRef.current = next;
+          return next;
+        });
+        setSerializedMoves(nextMoves);
+        setFensByPly([...fensByPly, nextFen]);
+        setActivePly(nextMoves.length);
+        setActiveSpellId(null);
+        soundEngine.play('gameStart');
+        triggerSpellCutIn(
+          'peter-gambit',
+          spellActiveColor,
+          { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
+          {
+            ru: 'Король тайно поменялся с выбранной пешкой! Может ходить как король, но раскроет себя.',
+            en: 'King swapped with your chosen Pawn! Can move as King, but doing so reveals him.',
+          },
+          './icons/spell-peter1.jpg'
+        );
+        return;
+      }
+
+      if (activeSpellId === 'freeze') {
+        setSpellState((prev) => {
+          const next: SpellChessState = {
+            ...prev,
+            mana: {
+              ...prev.mana,
+              [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+            },
+            frozen: [...prev.frozen, { square, owner: enemy }],
+            quickSpellUsedThisTurn: true,
+          };
+          spellStateRef.current = next;
+          return next;
+        });
         setActiveSpellId(null);
         soundEngine.play('capture');
         triggerSpellCutIn(
@@ -4140,15 +4479,19 @@ export const App: React.FC = () => {
       }
 
       if (activeSpellId === 'shield') {
-        setSpellState((prev) => ({
-          ...prev,
-          mana: {
-            ...prev.mana,
-            [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
-          },
-          shielded: [...prev.shielded, { square, owner: spellActiveColor }],
-          quickSpellUsedThisTurn: true,
-        }));
+        setSpellState((prev) => {
+          const next: SpellChessState = {
+            ...prev,
+            mana: {
+              ...prev.mana,
+              [spellActiveColor]: prev.mana[spellActiveColor] - def.cost,
+            },
+            shielded: [...prev.shielded, { square, owner: spellActiveColor }],
+            quickSpellUsedThisTurn: true,
+          };
+          spellStateRef.current = next;
+          return next;
+        });
         setActiveSpellId(null);
         soundEngine.play('castle');
         triggerSpellCutIn(
@@ -4914,6 +5257,19 @@ export const App: React.FC = () => {
                               color: kp.color,
                               anchorSquare: kp.anchorSquare,
                             }))
+                        : []
+                    }
+                    spellPendingBombs={
+                      effectiveModeId === 'spell-chess'
+                        ? spellState.pendingBombs.map((b) => ({
+                            square: b.square,
+                            turnsLeft: b.turnsLeft,
+                          }))
+                        : []
+                    }
+                    spellHordeSquares={
+                      effectiveModeId === 'spell-chess'
+                        ? spellState.tempHordeKnights.map((h) => h.square)
                         : []
                     }
                     onCastSpellOnSquare={

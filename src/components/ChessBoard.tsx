@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { BarChart3, CloudFog, Crown, RotateCcw, Shield, Snowflake, Sparkles, X } from 'lucide-react';
+import { BarChart3, CloudFog, Crosshair, Crown, RotateCcw, Shield, Snowflake, Sparkles, X } from 'lucide-react';
 import { BOARD_THEMES } from '../constants/boardThemes';
 import {
   AnnotationColor,
@@ -65,6 +65,8 @@ interface ChessBoardProps {
   spellTargetSquares?: string[];
   spellTeleportSelected?: string | null;
   spellKingPockets?: { color: PieceColor; anchorSquare: string }[];
+  spellPendingBombs?: { square: string; turnsLeft: number }[];
+  spellHordeSquares?: string[];
   onCastSpellOnSquare?: (square: string) => void;
 }
 
@@ -131,6 +133,8 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   spellTargetSquares = [],
   spellTeleportSelected = null,
   spellKingPockets = [],
+  spellPendingBombs = [],
+  spellHordeSquares = [],
   onCastSpellOnSquare,
 }) => {
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -586,6 +590,10 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const pocketHere = !isEditorMode
               ? spellKingPockets.find((kp) => kp.anchorSquare === square) || null
               : null;
+            const bombHere = !isEditorMode
+              ? spellPendingBombs.find((b) => b.square === square) || null
+              : null;
+            const isHordeKnight = !isEditorMode && spellHordeSquares.includes(square);
             const isDisguisedKing = Boolean(
               visiblePiece &&
                 visiblePiece.type === 'k' &&
@@ -680,6 +688,24 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                     <Crown className="w-2.5 h-2.5" />
                     <span>+1</span>
                   </div>
+                )}
+                {bombHere && (
+                  <div
+                    title={
+                      language === 'ru'
+                        ? `Бомбардировка: взрыв через ${bombHere.turnsLeft} ход.`
+                        : `Bombardment: explodes in ${bombHere.turnsLeft} turn(s)`
+                    }
+                    className="absolute inset-0 pointer-events-none z-25 ring-inset ring-2 ring-orange-500 bg-orange-500/25 flex items-start justify-end p-0.5"
+                  >
+                    <span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-rose-600 text-white font-mono text-[9px] font-extrabold shadow animate-pulse">
+                      <Crosshair className="w-2.5 h-2.5" />
+                      {bombHere.turnsLeft}
+                    </span>
+                  </div>
+                )}
+                {isHordeKnight && (
+                  <div className="absolute inset-0 pointer-events-none z-15 ring-inset ring-2 ring-yellow-400/75 bg-yellow-400/15" />
                 )}
                 {isLastMove && (
                   <div

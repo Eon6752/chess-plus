@@ -68,6 +68,28 @@ export const BOT_PROFILES: BotProfile[] = [
     },
   },
   {
+    id: 'spell-master',
+    elo: 1900,
+    chessiksReward: 65,
+    styleTag: 'tactical',
+    available: true,
+    avatarText: 'MG',
+    avatarImage: './icons/bot-spell-master.jpg',
+    accentClass: 'bg-violet-500/15 text-violet-600 dark:text-violet-300 ring-violet-500/40',
+    name: {
+      ru: 'Архимаг • Мастер магии',
+      en: 'Archmage • Spell Master',
+    },
+    subtitle: {
+      ru: 'Спец-бот для Магических шахмат (владеет всеми 9 навыками)',
+      en: 'Dedicated Spell Chess boss — masters all 9 spells',
+    },
+    description: {
+      ru: 'Специальный гроссмейстер для «Магических шахмат»: уходит из-под бомбардировок, замораживает атакующие фигуры, прикрывается щитом, проводит «Допрос КГБ» и призывает Орду Чингисхана!',
+      en: 'Built specifically for Spell Chess: dodges bombardments, freezes attackers, shields key pieces, runs KGB Interrogations, and unleashes Genghis Khan’s Horde!',
+    },
+  },
+  {
     id: 'queen-boss',
     elo: 1669,
     chessiksReward: 150,

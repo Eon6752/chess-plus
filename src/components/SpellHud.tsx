@@ -1,8 +1,10 @@
 import React from 'react';
 import {
+  Crosshair,
   Crown,
   DoorOpen,
   Eye,
+  Flame,
   PlusCircle,
   Repeat,
   Shield,
@@ -21,12 +23,14 @@ import {
 
 const SPELL_ICON: Record<SpellId, React.ReactNode> = {
   interrogate: <Eye className="w-3.5 h-3.5" />,
-  freeze: <Snowflake className="w-3.5 h-3.5" />,
   shield: <Shield className="w-3.5 h-3.5" />,
   'extra-square': <DoorOpen className="w-3.5 h-3.5" />,
+  bombardment: <Crosshair className="w-3.5 h-3.5" />,
+  freeze: <Snowflake className="w-3.5 h-3.5" />,
   'summon-pawn': <PlusCircle className="w-3.5 h-3.5" />,
   teleport: <Repeat className="w-3.5 h-3.5" />,
   'peter-gambit': <Crown className="w-3.5 h-3.5" />,
+  'genghis-horde': <Flame className="w-3.5 h-3.5" />,
 };
 
 interface SpellBarProps {
@@ -187,6 +191,8 @@ const SPELL_CUTIN_IMAGE: Record<SpellId, string> = {
   'extra-square': './icons/spell-extra-square.jpg',
   'summon-pawn': './icons/spell-summon-pawn.jpg',
   teleport: './icons/spell-teleport.jpg',
+  bombardment: './icons/spell-bombardment.jpg',
+  'genghis-horde': './icons/spell-genghis.jpg',
 };
 
 const SPELL_CUTIN_ACCENT: Record<SpellId, { border: string; badge: string; title: string }> = {
@@ -224,6 +230,16 @@ const SPELL_CUTIN_ACCENT: Record<SpellId, { border: string; badge: string; title
     border: 'border-violet-400/75',
     badge: 'bg-violet-400 text-black',
     title: 'text-violet-200',
+  },
+  bombardment: {
+    border: 'border-orange-500/80',
+    badge: 'bg-orange-500 text-black',
+    title: 'text-orange-300',
+  },
+  'genghis-horde': {
+    border: 'border-yellow-400/85',
+    badge: 'bg-yellow-400 text-black',
+    title: 'text-yellow-300',
   },
 };
 

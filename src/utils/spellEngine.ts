@@ -4,12 +4,14 @@ import { parsePseudoFen } from './variantEngine';
 
 export type SpellId =
   | 'interrogate'
-  | 'freeze'
   | 'shield'
   | 'extra-square'
+  | 'bombardment'
+  | 'freeze'
   | 'summon-pawn'
   | 'teleport'
-  | 'peter-gambit';
+  | 'peter-gambit'
+  | 'genghis-horde';
 
 export type SpellCategory = 'quick' | 'ultimate';
 
@@ -29,7 +31,7 @@ export const SPELL_CATALOG: SpellDefinition[] = [
     id: 'interrogate',
     cost: 2,
     category: 'quick',
-    name: { ru: 'Допрос', en: 'Interrogate' },
+    name: { ru: 'Допрос КГБ', en: 'KGB Interrogate' },
     shortName: { ru: 'Допрос', en: 'Inspect' },
     description: {
       ru: 'Быстрое (не тратит ход): проверяет любую пешку соперника — не скрывается ли там король из «Дебюта Петра I».',
@@ -42,30 +44,14 @@ export const SPELL_CATALOG: SpellDefinition[] = [
     accentClass: 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border-sky-500/35',
   },
   {
-    id: 'freeze',
-    cost: 3,
-    category: 'quick',
-    name: { ru: 'Заморозка', en: 'Freeze' },
-    shortName: { ru: 'Лёд', en: 'Freeze' },
-    description: {
-      ru: 'Быстрое (не тратит ход): замораживает фигуру соперника (не короля) на 1 ход — она не может ходить и бить.',
-      en: 'Quick (keeps turn): freeze an enemy non-King piece for 1 turn so it cannot move or capture.',
-    },
-    targetPrompt: {
-      ru: 'Выберите фигуру соперника для заморозки',
-      en: 'Select an enemy non-King piece to freeze',
-    },
-    accentClass: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/35',
-  },
-  {
     id: 'shield',
     cost: 3,
     category: 'quick',
-    name: { ru: 'Щит', en: 'Aegis Shield' },
+    name: { ru: 'Щит Эгиды', en: 'Aegis Shield' },
     shortName: { ru: 'Щит', en: 'Shield' },
     description: {
-      ru: 'Быстрое (не тратит ход): защищает выбранную вашу фигуру на 1 ход — соперник не может её съесть.',
-      en: 'Quick (keeps turn): shield a friendly piece for 1 turn so it cannot be captured.',
+      ru: 'Быстрое (не тратит ход): защищает выбранную вашу фигуру на 1 ход — соперник не может её съесть и бомба её не уничтожит.',
+      en: 'Quick (keeps turn): shield a friendly piece for 1 turn — immune to captures and bombardment.',
     },
     targetPrompt: {
       ru: 'Выберите вашу фигуру для защиты щитом',
@@ -81,13 +67,45 @@ export const SPELL_CATALOG: SpellDefinition[] = [
     shortName: { ru: 'Доп. поле', en: '+1 Square' },
     description: {
       ru: 'Быстрое (не тратит ход): если ваш король на краю доски, создаёт запасную клетку за границей доски и прячет туда короля от мата!',
-      en: 'Quick (keeps turn): if your King is on a board edge, creates an off-board pocket square and moves the King into safety!',
+      en: 'Quick (keeps turn): if your King is on a board edge, creates an off-board pocket square to dodge checkmate!',
     },
     targetPrompt: {
       ru: 'Король должен стоять на краю доски (1/8 ряд или a/h)',
       en: 'Your King must be on a board edge (rank 1/8 or file a/h)',
     },
     accentClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35',
+  },
+  {
+    id: 'bombardment',
+    cost: 4,
+    category: 'quick',
+    name: { ru: 'Бомбардировка', en: 'Bombardment' },
+    shortName: { ru: 'Бомба', en: 'Bomb' },
+    description: {
+      ru: 'Быстрое (не тратит ход): помечает любую клетку — через 2 хода она взрывается и уничтожает любую фигуру (без щита), которая не успела уйти!',
+      en: 'Quick (keeps turn): mark any square — in 2 turns it explodes and destroys any unshielded piece still on it!',
+    },
+    targetPrompt: {
+      ru: 'Выберите любую клетку для авиаудара (взрыв через 2 хода)',
+      en: 'Select any square to bombard (explodes in 2 turns)',
+    },
+    accentClass: 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/35',
+  },
+  {
+    id: 'freeze',
+    cost: 5,
+    category: 'quick',
+    name: { ru: 'Заморозка', en: 'Freeze' },
+    shortName: { ru: 'Лёд', en: 'Freeze' },
+    description: {
+      ru: 'Быстрое (не тратит ход): замораживает фигуру соперника (не короля) на 1 ход — она не может ходить и бить.',
+      en: 'Quick (keeps turn): freeze an enemy non-King piece for 1 turn so it cannot move or capture.',
+    },
+    targetPrompt: {
+      ru: 'Выберите фигуру соперника для заморозки',
+      en: 'Select an enemy non-King piece to freeze',
+    },
+    accentClass: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/35',
   },
   {
     id: 'summon-pawn',
@@ -123,44 +141,61 @@ export const SPELL_CATALOG: SpellDefinition[] = [
   },
   {
     id: 'peter-gambit',
-    cost: 6,
+    cost: 8,
     category: 'ultimate',
     name: { ru: 'Дебют Петра I', en: "Peter I's Gambit" },
     shortName: { ru: 'Пётр I', en: 'Peter I' },
     description: {
-      ru: 'Ульт (тратит ход): король прячется среди ваших пешек на 4 хода, выглядит как обычная пешка и ходит только как пешка!',
-      en: 'Ultimate (ends turn): disguises your King among your pawns for 4 turns—looks like a Pawn and moves only like a Pawn!',
+      ru: 'Ульт (тратит ход): выберите вашу пешку — король меняется с ней местами и маскируется на 4 хода (а пешка выглядит как король!). Потайной король может ходить как обычный, но при некоролевском/нетипичном для пешки ходе раскрывает себя!',
+      en: 'Ultimate (ends turn): pick one of your pawns to swap with your King for 4 turns (decoy King left behind). Hidden King can move normally, but non-pawn moves reveal him!',
     },
     targetPrompt: {
-      ru: 'Активация Дебюта Петра I',
-      en: "Activate Peter I's Gambit",
+      ru: 'Выберите вашу пешку, с которой поменяется король',
+      en: 'Pick a friendly pawn to swap with your King',
     },
     accentClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/35',
+  },
+  {
+    id: 'genghis-horde',
+    cost: 9,
+    category: 'ultimate',
+    name: { ru: 'Дебют Чингисхана', en: "Genghis Khan's Horde" },
+    shortName: { ru: 'Чингисхан', en: 'Genghis' },
+    description: {
+      ru: 'Ульт (тратит ход): призывает на 1 ход на всю вашу 3-ю линию (пустые клетки) до 8 боевых коней Орды!',
+      en: 'Ultimate (ends turn): summons up to 8 temporary Horde Knights across all empty squares of your 3rd rank for 1 turn!',
+    },
+    targetPrompt: {
+      ru: 'Активация Дебюта Чингисхана',
+      en: "Activate Genghis Khan's Horde",
+    },
+    accentClass: 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300 border-yellow-500/40',
   },
 ];
 
 export interface OffBoardKingPocket {
   color: PieceColor;
-  anchorSquare: string; // e.g., 'g1' or 'h4'
-  edge: 'top' | 'bottom' | 'left' | 'right'; // relative to white's standard coordinates (top=rank8, bottom=rank1, left=a, right=h)
+  anchorSquare: string;
+  edge: 'top' | 'bottom' | 'left' | 'right';
+}
+
+export interface PendingBomb {
+  square: string;
+  turnsLeft: number; // counts down on opponent's moves: 2 -> 1 -> 0 BOOM!
+  caster: PieceColor;
 }
 
 export interface SpellChessState {
   mana: Record<PieceColor, number>;
   turnCount: Record<PieceColor, number>;
-  /** Squares frozen until the end of that owner's next turn: { square, owner } */
   frozen: { square: string; owner: PieceColor }[];
-  /** Squares shielded until the start of the caster's next turn */
   shielded: { square: string; owner: PieceColor }[];
-  /** Remaining turns of Peter I disguise per color (0 = not disguised) */
   peterDisguiseTurns: Record<PieceColor, number>;
-  /** Square where the decoy Pawn looks like a King during Peter I disguise */
   decoyKingSquare: Record<PieceColor, string | null>;
-  /** Off-board extra King square pocket (null if King is on the main 8x8 board) */
   kingPocket: Record<PieceColor, OffBoardKingPocket | null>;
-  /** Enemy pawn squares already interrogated & confirmed NOT to be King */
+  pendingBombs: PendingBomb[];
+  tempHordeKnights: { square: string; owner: PieceColor }[];
   verifiedNotKing: string[];
-  /** Whether a quick spell was already cast this turn (limit 1 quick spell per turn for balance) */
   quickSpellUsedThisTurn: boolean;
 }
 
@@ -191,6 +226,8 @@ export function createInitialSpellState(): SpellChessState {
     peterDisguiseTurns: { w: 0, b: 0 },
     decoyKingSquare: { w: null, b: null },
     kingPocket: { w: null, b: null },
+    pendingBombs: [],
+    tempHordeKnights: [],
     verifiedNotKing: [],
     quickSpellUsedThisTurn: false,
   };
@@ -219,7 +256,7 @@ export function findKingSquare(
 export function buildPseudoFenFromPieces(
   pieces: Record<string, BoardPiece>,
   nextTurn: PieceColor,
-  castling = '-',
+  castling = 'KQkq',
   halfmove = 0,
   fullmove = 1
 ): string {
@@ -270,10 +307,10 @@ export interface SpellLegalMove {
 
 /**
  * Generates all legal moves in Spell Chess:
- * - Frozen pieces cannot move
- * - Shielded enemy pieces cannot be captured
- * - Disguised King (Peter I) moves ONLY like a Pawn (1 step forward / diagonal forward capture)!
- * - Capturing the enemy King is allowed and wins immediately!
+ * - Frozen pieces CANNOT move at all
+ * - Shielded enemy pieces CANNOT be captured at all
+ * - Disguised King (Peter I) CAN move like a normal King (all 8 squares),
+ *   and if it makes a non-pawn move it reveals itself in executeSpellBoardMove!
  */
 export function generateSpellLegalMoves(
   fen: string,
@@ -290,33 +327,26 @@ export function generateSpellLegalMoves(
   const enemyShieldSet = new Set(
     spellState.shielded.filter((x) => x.owner === enemy).map((x) => x.square)
   );
-  const isKingDisguised = spellState.peterDisguiseTurns[turn] > 0;
 
   for (const [sq, piece] of Object.entries(pieces)) {
     if (piece.color !== turn) continue;
     if (frozenSet.has(sq)) continue;
 
     const { f, r } = fromSq(sq);
-    const effectiveType: PieceRole =
-      piece.type === 'k' && isKingDisguised ? 'p' : piece.type;
 
-    if (effectiveType === 'p') {
-      const dir = turn === 'w' ? -1 : 1; // RANKS is 8..1 so white moves r-1
+    if (piece.type === 'p') {
+      const dir = turn === 'w' ? -1 : 1;
       const startRow = turn === 'w' ? 6 : 1;
       const promoRow = turn === 'w' ? 0 : 7;
-      const isRealPawn = piece.type === 'p';
 
-      // 1 step forward
       if (inBounds(f, r + dir) && !pieces[toSq(f, r + dir)]) {
         const target = toSq(f, r + dir);
-        if (isRealPawn && r + dir === promoRow) {
+        if (r + dir === promoRow) {
           moves.push({ from: sq, to: target, promotion: 'q' });
         } else {
           moves.push({ from: sq, to: target });
         }
-        // 2 steps from start row (only for real pawns)
         if (
-          isRealPawn &&
           r === startRow &&
           inBounds(f, r + dir * 2) &&
           !pieces[toSq(f, r + dir * 2)]
@@ -325,13 +355,12 @@ export function generateSpellLegalMoves(
         }
       }
 
-      // Diagonal captures
       for (const df of [-1, 1]) {
         if (!inBounds(f + df, r + dir)) continue;
         const target = toSq(f + df, r + dir);
         const occ = pieces[target];
         if (occ && occ.color === enemy && !enemyShieldSet.has(target)) {
-          if (isRealPawn && r + dir === promoRow) {
+          if (r + dir === promoRow) {
             moves.push({ from: sq, to: target, promotion: 'q', captured: occ.type });
           } else {
             moves.push({ from: sq, to: target, captured: occ.type });
@@ -341,7 +370,7 @@ export function generateSpellLegalMoves(
       continue;
     }
 
-    if (effectiveType === 'n') {
+    if (piece.type === 'n') {
       const deltas = [
         [-2, -1], [-2, 1], [-1, -2], [-1, 2],
         [1, -2], [1, 2], [2, -1], [2, 1],
@@ -358,7 +387,7 @@ export function generateSpellLegalMoves(
       continue;
     }
 
-    if (effectiveType === 'k') {
+    if (piece.type === 'k') {
       for (let df = -1; df <= 1; df++) {
         for (let dr = -1; dr <= 1; dr++) {
           if (df === 0 && dr === 0) continue;
@@ -371,8 +400,7 @@ export function generateSpellLegalMoves(
           }
         }
       }
-      // Castling (only if rook is present and not frozen)
-      if (turn === 'w' && sq === 'e1') {
+      if (turn === 'w' && sq === 'e1' && spellState.peterDisguiseTurns.w === 0) {
         if (
           castling.includes('K') &&
           !pieces['f1'] &&
@@ -395,7 +423,7 @@ export function generateSpellLegalMoves(
           moves.push({ from: 'e1', to: 'c1', isCastle: true });
         }
       }
-      if (turn === 'b' && sq === 'e8') {
+      if (turn === 'b' && sq === 'e8' && spellState.peterDisguiseTurns.b === 0) {
         if (
           castling.includes('k') &&
           !pieces['f8'] &&
@@ -421,12 +449,11 @@ export function generateSpellLegalMoves(
       continue;
     }
 
-    // Sliding pieces: b, r, q
     const dirs: [number, number][] = [];
-    if (effectiveType === 'b' || effectiveType === 'q') {
+    if (piece.type === 'b' || piece.type === 'q') {
       dirs.push([-1, -1], [-1, 1], [1, -1], [1, 1]);
     }
-    if (effectiveType === 'r' || effectiveType === 'q') {
+    if (piece.type === 'r' || piece.type === 'q') {
       dirs.push([-1, 0], [1, 0], [0, -1], [0, 1]);
     }
     for (const [df, dr] of dirs) {
@@ -452,9 +479,6 @@ export function generateSpellLegalMoves(
   return moves;
 }
 
-/**
- * Checks if `targetColor`'s King on the main board is currently attacked by `attackerColor`.
- */
 export function isSpellKingAttacked(
   fen: string,
   targetColor: PieceColor,
@@ -468,14 +492,30 @@ export function isSpellKingAttacked(
   const probeFen = buildPseudoFenFromPieces(parsed.pieces, attacker, '-');
   const attackerMoves = generateSpellLegalMoves(probeFen, {
     ...spellState,
-    shielded: [], // check threat ignoring shield for check detection
+    shielded: [],
   });
   return attackerMoves.some((m) => m.to === kingSq);
 }
 
 /**
- * Executes a board move in Spell Chess and returns updated FEN, SAN, winner, and updated SpellChessState.
+ * Checks if a King move mimics a legal 1-step Pawn move (forward 1 or diagonal-forward capture).
+ * If NOT, the disguised Peter I King reveals itself!
  */
+function isPawnLikeKingMove(
+  mover: PieceColor,
+  from: string,
+  to: string,
+  isCapture: boolean
+): boolean {
+  const a = fromSq(from);
+  const b = fromSq(to);
+  const expectedDr = mover === 'w' ? -1 : 1;
+  const dr = b.r - a.r;
+  const df = Math.abs(b.f - a.f);
+  if (dr !== expectedDr) return false;
+  return isCapture ? df === 1 : df === 0;
+}
+
 export function executeSpellBoardMove(
   fen: string,
   from: string,
@@ -487,6 +527,8 @@ export function executeSpellBoardMove(
   san: string;
   captured?: PieceRole;
   winner: PieceColor | null;
+  explodedSquares: string[];
+  revealedPeterKing: boolean;
   nextSpellState: SpellChessState;
 } | null {
   const parsed = parsePseudoFen(fen);
@@ -505,7 +547,6 @@ export function executeSpellBoardMove(
   const finalType: PieceRole = legal.promotion ? promotion || 'q' : moving.type;
   nextPieces[to] = { color: moving.color, type: finalType };
 
-  // Castling rook move
   if (legal.isCastle) {
     if (to === 'g1' && nextPieces['h1']) {
       nextPieces['f1'] = nextPieces['h1'];
@@ -534,23 +575,69 @@ export function executeSpellBoardMove(
   if (from === 'a8' || to === 'a8') nextCastling = nextCastling.replace('q', '') || '-';
   if (from === 'h8' || to === 'h8') nextCastling = nextCastling.replace('k', '') || '-';
 
-  const winner: PieceColor | null = capturedPiece?.type === 'k' ? mover : null;
-  const nextFen = buildPseudoFenFromPieces(
-    nextPieces,
-    enemy,
-    nextCastling,
-    capturedPiece || moving.type === 'p' ? 0 : parsed.halfmove + 1,
-    mover === 'b' ? parsed.fullmove + 1 : parsed.fullmove
-  );
+  // Update temporary Horde Knights: track if mover moved one, then expire mover's Horde Knights after mover's turn!
+  const updatedHorde = spellState.tempHordeKnights
+    .filter((hk) => hk.square !== to)
+    .map((hk) => (hk.square === from ? { ...hk, square: to } : hk));
 
-  // Advance turn mana & durations (rebalanced slower gain!)
-  const nextTurnCount = spellState.turnCount[mover] + 1;
-  let manaGain = capturedPiece ? PIECE_MANA_VALUE[capturedPiece.type] : 0;
-  if (legal.isCastle) manaGain += 1;
-  if (legal.promotion) manaGain += 1;
-  if (nextTurnCount % 4 === 0) manaGain += 1;
+  const remainingHorde: { square: string; owner: PieceColor }[] = [];
+  for (const hk of updatedHorde) {
+    if (hk.owner === mover) {
+      // Mover's 1-turn Genghis Horde Knights vanish after mover's turn completes!
+      if (nextPieces[hk.square]?.color === mover && nextPieces[hk.square]?.type === 'n') {
+        delete nextPieces[hk.square];
+      }
+    } else {
+      remainingHorde.push(hk);
+    }
+  }
 
-  const nextMoverDisguise = Math.max(0, spellState.peterDisguiseTurns[mover] - 1);
+  // Update frozen/shielded squares
+  const nextFrozen = spellState.frozen
+    .filter((f) => f.owner !== mover && f.square !== to)
+    .map((f) => (f.square === from ? { ...f, square: to } : f));
+  const nextShielded = spellState.shielded
+    .filter((s) => s.owner !== enemy && s.square !== to)
+    .map((s) => (s.square === from ? { ...s, square: to } : s));
+
+  // Tick Pending Bombardments cast by `enemy` (mover just had a turn to leave!)
+  let winner: PieceColor | null = capturedPiece?.type === 'k' ? mover : null;
+  const explodedSquares: string[] = [];
+  const nextBombs: PendingBomb[] = [];
+  const shieldSetNow = new Set(nextShielded.map((s) => s.square));
+
+  for (const b of spellState.pendingBombs) {
+    if (b.caster === enemy) {
+      const nextLeft = b.turnsLeft - 1;
+      if (nextLeft <= 0) {
+        explodedSquares.push(b.square);
+        const victim = nextPieces[b.square];
+        if (victim && !shieldSetNow.has(b.square)) {
+          delete nextPieces[b.square];
+          if (victim.type === 'k' && !winner) {
+            winner = victim.color === 'w' ? 'b' : 'w';
+          }
+        }
+      } else {
+        nextBombs.push({ ...b, turnsLeft: nextLeft });
+      }
+    } else {
+      nextBombs.push(b);
+    }
+  }
+
+  // Check if Peter I disguised King revealed itself by making a non-pawn move
+  let nextMoverDisguise = Math.max(0, spellState.peterDisguiseTurns[mover] - 1);
+  let revealedPeterKing = false;
+  if (
+    moving.type === 'k' &&
+    spellState.peterDisguiseTurns[mover] > 0 &&
+    !isPawnLikeKingMove(mover, from, to, Boolean(capturedPiece))
+  ) {
+    nextMoverDisguise = 0;
+    revealedPeterKing = true;
+  }
+
   const nextDecoy: Record<PieceColor, string | null> = {
     w:
       spellState.decoyKingSquare.w === from || spellState.decoyKingSquare.w === to
@@ -565,7 +652,20 @@ export function executeSpellBoardMove(
     nextDecoy[mover] = null;
   }
 
-  // Update frozen/shielded squares & Peter I countdown
+  const nextFen = buildPseudoFenFromPieces(
+    nextPieces,
+    enemy,
+    nextCastling,
+    capturedPiece || moving.type === 'p' ? 0 : parsed.halfmove + 1,
+    mover === 'b' ? parsed.fullmove + 1 : parsed.fullmove
+  );
+
+  const nextTurnCount = spellState.turnCount[mover] + 1;
+  let manaGain = capturedPiece ? PIECE_MANA_VALUE[capturedPiece.type] : 0;
+  if (legal.isCastle) manaGain += 1;
+  if (legal.promotion) manaGain += 1;
+  if (nextTurnCount % 4 === 0) manaGain += 1;
+
   const nextSpellState: SpellChessState = {
     mana: {
       ...spellState.mana,
@@ -575,23 +675,20 @@ export function executeSpellBoardMove(
       ...spellState.turnCount,
       [mover]: nextTurnCount,
     },
-    frozen: spellState.frozen
-      .filter((f) => f.owner !== mover)
-      .map((f) => (f.square === from ? { ...f, square: to } : f)),
-    shielded: spellState.shielded
-      .filter((s) => s.owner !== enemy)
-      .map((s) => (s.square === from ? { ...s, square: to } : s)),
+    frozen: nextFrozen,
+    shielded: nextShielded,
     peterDisguiseTurns: {
       ...spellState.peterDisguiseTurns,
       [mover]: nextMoverDisguise,
     },
     decoyKingSquare: nextDecoy,
     kingPocket: { ...spellState.kingPocket },
+    pendingBombs: nextBombs,
+    tempHordeKnights: remainingHorde,
     verifiedNotKing: spellState.verifiedNotKing.filter((sq) => sq !== from && sq !== to),
     quickSpellUsedThisTurn: false,
   };
 
-  // Check bonus (+1 mana) if enemy King is now attacked
   const givesCheck = !winner && isSpellKingAttacked(nextFen, enemy, nextSpellState);
   if (givesCheck) {
     nextSpellState.mana[mover] = Math.min(15, nextSpellState.mana[mover] + 1);
@@ -608,40 +705,62 @@ export function executeSpellBoardMove(
     san = `${pLetter}${capStr}${to}${promoStr}${suffix}`;
   }
 
-  return { nextFen, san, captured: capturedPiece?.type, winner, nextSpellState };
+  return {
+    nextFen,
+    san,
+    captured: capturedPiece?.type,
+    winner,
+    explodedSquares,
+    revealedPeterKing,
+    nextSpellState,
+  };
 }
 
 /**
- * Simple smart AI for Spell Chess:
- * - Can cast Freeze on a high-value player piece, Shield on a threatened bot piece,
- *   Extra Square if bot King is attacked on the edge, Interrogate if player is in Peter I disguise,
- *   or Peter I Gambit when mana >= 6 and pawns exist!
- * - Picks highest-scoring legal move (prioritizing King capture & material gain).
+ * Smart Spell Chess AI move selector (bomb-aware, capture-aware, Archmage-enhanced!).
  */
 export function pickSpellBotMove(
   fen: string,
-  spellState: SpellChessState
+  spellState: SpellChessState,
+  isArchmage = false
 ): SpellLegalMove | null {
   const moves = generateSpellLegalMoves(fen, spellState);
   if (moves.length === 0) return null;
 
   const parsed = parsePseudoFen(fen);
+  const botCol = parsed.turn;
+  const urgentBombs = new Set(
+    spellState.pendingBombs
+      .filter((b) => b.caster !== botCol && b.turnsLeft <= 1)
+      .map((b) => b.square)
+  );
+  const allBombs = new Set(spellState.pendingBombs.map((b) => b.square));
+
   let best: SpellLegalMove = moves[0];
   let bestScore = -99999;
 
   for (const m of moves) {
-    let score = Math.random() * 15;
-    if (m.captured === 'k') return m; // Instant win!
-    if (m.captured) score += PIECE_MANA_VALUE[m.captured] * 120;
-    if (m.promotion) score += 750;
-    if (m.isCastle) score += 60;
-    // Center control bonus
-    if (['d4', 'e4', 'd5', 'e5', 'c4', 'f4', 'c5', 'f5'].includes(m.to)) {
-      score += 22;
-    }
-    // Slight preference to move active pieces
+    let score = Math.random() * (isArchmage ? 8 : 18);
     const mover = parsed.pieces[m.from];
-    if (mover?.type === 'n' || mover?.type === 'b') score += 12;
+    if (m.captured === 'k') return m; // Instant win!
+    if (m.captured) score += PIECE_MANA_VALUE[m.captured] * 140;
+    if (m.promotion) score += 780;
+    if (m.isCastle) score += 75;
+
+    // Evacuate pieces standing on an about-to-explode Bombardment square!
+    if (urgentBombs.has(m.from) && !allBombs.has(m.to)) {
+      const val = mover?.type === 'k' ? 1200 : (mover ? PIECE_MANA_VALUE[mover.type] * 160 : 100);
+      score += val;
+    }
+    // Never step onto a pending bomb square!
+    if (allBombs.has(m.to)) {
+      score -= mover?.type === 'k' ? 1500 : 320;
+    }
+
+    if (['d4', 'e4', 'd5', 'e5', 'c4', 'f4', 'c5', 'f5'].includes(m.to)) {
+      score += 24;
+    }
+    if (mover?.type === 'n' || mover?.type === 'b') score += 14;
 
     if (score > bestScore) {
       bestScore = score;
