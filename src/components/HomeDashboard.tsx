@@ -54,11 +54,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         {/* ================= CHESS.COM-STYLE MAIN PLAY HERO ================= */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left: Clean Interactive Board Preview */}
-          <div className="lg:col-span-6 flex justify-center">
+          <div className="lg:col-span-6 flex justify-center motion-enter stagger-1">
             <button
               type="button"
               onClick={() => onNavigate('play')}
-              className="group w-full max-w-[380px] aspect-square rounded-2xl overflow-hidden grid grid-cols-8 grid-rows-8 shadow-xl ring-1 ring-black/10 dark:ring-white/10 transition-transform duration-300 hover:scale-[1.01]"
+              className="group relative w-full max-w-[380px] aspect-square rounded-2xl overflow-hidden grid grid-cols-8 grid-rows-8 shadow-2xl ring-1 ring-black/10 dark:ring-white/12 tactile-press hover:scale-[1.012]"
             >
               {RANKS.map((rank, rIdx) =>
                 FILES.map((file, fIdx) => {
@@ -100,15 +100,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
 
           {/* Right: Direct Action Stack */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-6 space-y-4 motion-enter stagger-2">
             <div className="space-y-1.5">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight leading-[1.15]">
                 {language === 'ru' ? 'Играйте в шахматы' : 'Play Chess'}
               </h1>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-[54ch] leading-relaxed">
                 {language === 'ru'
-                  ? 'Онлайн с друзьями, против ботов Stockfish, особые режимы и разбор теории.'
-                  : 'Play online with friends, challenge Stockfish bots, explore modes, and study theory.'}
+                  ? 'Онлайн с друзьями, против ботов Stockfish 18, с тренером Evil Levy, 1 150 задач и 19 дебютов.'
+                  : 'Play online with friends, challenge Stockfish 18 bots, train with Evil Levy, 1,150 puzzles, and 19 openings.'}
               </p>
             </div>
 
@@ -117,7 +117,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('online')}
-                className="btn-editorial-primary w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl transition"
+                className="group btn-editorial-primary w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl"
               >
                 <span className="flex items-center gap-3 text-left">
                   <Globe className="w-5 h-5 shrink-0" />
@@ -132,14 +132,14 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     </span>
                   </span>
                 </span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
+                <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
               </button>
 
-              {/* Secondary CTA: Play vs Bots (opens Match Constructor) */}
+              {/* Secondary CTA: Play vs Bots / Evil Levy Coach */}
               <button
                 type="button"
                 onClick={() => onNavigate('bots')}
-                className="studio-card w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition"
+                className="group studio-card tactile-press w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40"
               >
                 <span className="flex items-center gap-3 text-left">
                   <Swords className="w-5 h-5 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
@@ -149,20 +149,20 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     </span>
                     <span className="block text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                       {language === 'ru'
-                        ? 'От 700 до 3100 ELO • Чесики за победу'
-                        : '700 to 3100 ELO • Earn Chessiks for wins'}
+                        ? 'Боты 700–3100 ELO, тренер Evil Levy и игра вдвоём'
+                        : 'Bots 700–3100 ELO, Evil Levy coach & Pass-and-Play'}
                     </span>
                   </span>
                 </span>
-                <ArrowRight className="w-4 h-4 text-zinc-400 shrink-0" />
+                <ArrowRight className="w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
               </button>
 
               {/* Compact Row: Puzzles/Lessons + Opening DB + Analysis + Editor */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 motion-enter stagger-3">
                 <button
                   type="button"
                   onClick={() => onNavigate('learn')}
-                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card tactile-press flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 text-left"
                 >
                   <GraduationCap className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
                   <span className="text-xs font-semibold truncate">
@@ -173,7 +173,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('openings')}
-                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card tactile-press flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 text-left"
                 >
                   <BookOpen className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
                   <span className="text-xs font-semibold truncate">
@@ -184,7 +184,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('analysis')}
-                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card tactile-press flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 text-left"
                 >
                   <BarChart3 className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
                   <span className="text-xs font-semibold truncate">
@@ -195,7 +195,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('editor')}
-                  className="studio-card flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 transition text-left"
+                  className="studio-card tactile-press flex items-center gap-2 px-3 py-3 rounded-2xl hover:border-[#5B4FE0]/50 dark:hover:border-[#CBB7FF]/40 text-left"
                 >
                   <SlidersHorizontal className="w-4 h-4 text-[#5B4FE0] dark:text-[#CBB7FF] shrink-0" />
                   <span className="text-xs font-semibold truncate">
@@ -208,7 +208,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </section>
 
         {/* ================= MODES & BOTS QUICK PICKERS ================= */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 motion-enter stagger-4">
           {/* Game Modes */}
           <div className="studio-card lg:col-span-5 rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">

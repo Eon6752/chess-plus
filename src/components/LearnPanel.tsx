@@ -360,9 +360,9 @@ export const LearnPanel: React.FC<LearnPanelProps> = ({
                 </div>
 
                 {session.completed ? (
-                  <div className="rounded-xl bg-emerald-500/12 border border-emerald-500/30 p-2 space-y-1">
+                  <div className="motion-enter rounded-xl bg-emerald-500/12 border border-emerald-500/30 p-2 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 pop-check" />
                       <span>
                         {language === 'ru'
                           ? autoAdvance

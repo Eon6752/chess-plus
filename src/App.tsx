@@ -3498,7 +3498,7 @@ export const App: React.FC = () => {
 
       {/* PWA GitHub Auto-Update Toast */}
       {pwa.updateAvailable && (
-        <div className="fixed bottom-16 lg:bottom-4 right-4 z-50 rounded-2xl bg-white dark:bg-[#101118] border border-emerald-500/40 shadow-2xl p-3 flex items-center gap-3 max-w-[min(92vw,360px)]">
+        <div className="motion-enter glass-surface fixed bottom-16 lg:bottom-4 right-4 z-50 rounded-2xl border-emerald-500/40 p-3 flex items-center gap-3 max-w-[min(92vw,360px)]">
           <div className="w-9 h-9 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <RefreshCw className="w-4 h-4" />
           </div>
@@ -3524,7 +3524,7 @@ export const App: React.FC = () => {
 
       {/* PWA One-Click Install Pill (Android / Windows / Mac) */}
       {pwa.canInstall && !pwa.isStandalone && !installBannerDismissed && !pwa.updateAvailable && (
-        <div className="fixed bottom-16 lg:bottom-4 left-4 lg:left-[92px] z-40 rounded-2xl bg-white/95 dark:bg-[#101118]/95 backdrop-blur border border-[#5B4FE0]/30 dark:border-[#CBB7FF]/25 shadow-xl px-3 py-2 flex items-center gap-2.5">
+        <div className="motion-enter glass-surface fixed bottom-16 lg:bottom-4 left-4 lg:left-[92px] z-40 rounded-2xl px-3 py-2 flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -3832,7 +3832,7 @@ export const App: React.FC = () => {
 
               {/* Evil Levy Live Coach Commentary Banner (visible on BOTH mobile & desktop!) */}
               {activeTab === 'play' && coachEnabled && !isOnlineMatch && (
-                <div className="mx-1.5 sm:mx-0 rounded-xl sm:rounded-2xl border border-rose-500/25 dark:border-rose-400/20 bg-white/95 dark:bg-[#101118]/95 px-2.5 py-1.5 sm:py-2 shadow-sm flex items-start gap-2.5">
+                <div className="motion-enter glass-surface mx-1.5 sm:mx-0 rounded-xl sm:rounded-2xl border-rose-500/25 dark:border-rose-400/20 px-2.5 py-1.5 sm:py-2 flex items-start gap-2.5">
                   <img
                     src="./icons/coach-evil-levy.jpg"
                     alt="Evil Levy"
@@ -4509,6 +4509,7 @@ export const App: React.FC = () => {
       <MobileBottomNav
         activeTab={activeTab}
         onSelectTab={handleNavigateTab}
+        language={language}
         t={t}
         onlineCount={onlineUsers.length}
         hasIncomingChallenge={Boolean(incomingChallenge)}

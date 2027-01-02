@@ -692,9 +692,9 @@ export const OpeningExplorerPanel: React.FC<OpeningExplorerPanelProps> = ({
 
                 {/* Feedback Banner */}
                 {trainerSession.completed ? (
-                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
+                  <div className="motion-enter rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
                     <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                      <CheckCircle2 className="w-5 h-5 shrink-0" />
+                      <CheckCircle2 className="w-5 h-5 shrink-0 pop-check" />
                       <span>
                         {language === 'ru' ? 'Ветка пройдена!' : 'Branch Mastered!'}
                       </span>

@@ -21,6 +21,7 @@ import { UserAvatar } from './UserAvatar';
 interface NavSharedProps {
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
+  language?: Language;
   t: TranslationDict;
   onlineCount?: number;
   hasIncomingChallenge?: boolean;
@@ -268,10 +269,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 </span>
               </button>
 
-              {/* Floating Flyout Drawer */}
+              {/* Floating Flyout Drawer (Origin-Linked Glass Surface) */}
               {playMenuOpen && (
                 <div className="absolute left-full top-0 pl-2 z-50">
-                  <div className="w-60 rounded-2xl p-2 bg-white dark:bg-[#101118] border border-indigo-500/20 dark:border-white/[0.1] shadow-2xl space-y-1">
+                  <div className="flyout-enter glass-surface w-64 rounded-2xl p-2 space-y-1">
                     {playSubItems.map((sub) => {
                       const subActive =
                         activeTab === sub.id && !sub.constructorMode;
@@ -280,7 +281,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           key={sub.key}
                           type="button"
                           onClick={() => handleSubSelect(sub.id, sub.constructorMode)}
-                          className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition ${
+                          className={`tactile-press w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left transition ${
                             subActive
                               ? 'bg-[#EFEDFC] text-[#5B4FE0] dark:bg-[#CBB7FF]/15 dark:text-[#CBB7FF]'
                               : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
@@ -373,41 +374,53 @@ export const MobileBottomNav: React.FC<NavSharedProps> = ({
   activeTab,
   onSelectTab,
   t,
+  language,
   onlineCount = 0,
   hasIncomingChallenge = false,
 }) => {
   const navItems: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
     { id: 'home', label: t.nav.home, icon: <Home className="w-4 h-4" /> },
     { id: 'bots', label: t.nav.play, icon: <Swords className="w-4 h-4" /> },
-    { id: 'online', label: t.nav.online, icon: <Globe className="w-4 h-4" /> },
-    { id: 'analysis', label: t.nav.analysis, icon: <BarChart3 className="w-4 h-4" /> },
+    {
+      id: 'learn',
+      label: language === 'ru' ? 'Пазлы' : 'Puzzles',
+      icon: <GraduationCap className="w-4 h-4" />,
+    },
+    {
+      id: 'openings',
+      label: language === 'ru' ? 'Дебюты' : 'Openings',
+      icon: <BookOpen className="w-4 h-4" />,
+    },
     { id: 'personalize', label: t.nav.personalize, icon: <Palette className="w-4 h-4" /> },
   ];
 
   return (
-    <nav className="flex lg:hidden items-center justify-around border-t border-indigo-500/15 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0B0F]/95 backdrop-blur-md pb-safe shrink-0 z-30">
+    <nav className="flex lg:hidden items-center justify-around border-t border-indigo-500/15 dark:border-white/[0.08] bg-white/92 dark:bg-[#0A0B0F]/92 backdrop-blur-xl pb-safe shrink-0 z-30">
       {navItems.map((item) => {
         const active =
           activeTab === item.id ||
-          (item.id === 'bots' && (activeTab === 'play' || activeTab === 'modes'));
+          (item.id === 'bots' && (activeTab === 'play' || activeTab === 'modes' || activeTab === 'analysis' || activeTab === 'editor'));
         return (
           <button
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`relative flex-1 flex flex-col items-center justify-center py-2 gap-0.5 text-[10px] font-medium transition ${
+            className={`tactile-press relative flex-1 min-h-[52px] flex flex-col items-center justify-center py-1.5 gap-0.5 text-[10px] font-medium transition ${
               active
                 ? 'text-[#5B4FE0] dark:text-[#CBB7FF] font-semibold'
                 : 'text-zinc-500 dark:text-zinc-500'
             }`}
           >
+            {active && (
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-0.5 rounded-full bg-[#5B4FE0] dark:bg-[#CBB7FF]" />
+            )}
             <div className="relative">
               {item.icon}
-              {item.id === 'online' && hasIncomingChallenge && (
+              {item.id === 'home' && hasIncomingChallenge && (
                 <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-rose-500 animate-ping" />
               )}
-              {item.id === 'online' && !hasIncomingChallenge && onlineCount > 0 && (
-                <span className="absolute -top-1 -right-2 px-1 rounded-full text-[8px] font-bold bg-emerald-500 text-white">
+              {item.id === 'home' && !hasIncomingChallenge && onlineCount > 0 && (
+                <span className="absolute -top-1 -right-2 px-1 rounded-full text-[8px] font-mono font-bold bg-emerald-500 text-white">
                   {onlineCount}
                 </span>
               )}
