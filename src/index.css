@@ -434,21 +434,46 @@ html.dark .hero-editorial {
 }
 
 .vfx-shockwave {
-  animation: vfxShockwave 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vfxShockwave 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .vfx-spark {
-  animation: vfxSpark 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: vfxSpark 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .vfx-banner-slam {
-  animation: vfxBannerSlam 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: vfxBannerSlam 1500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .vfx-vignette-flash {
-  animation: vfxVignetteFlash 580ms ease-out forwards;
+  animation: vfxVignetteFlash 820ms ease-out forwards;
 }
 
 .vfx-castle-beam {
-  animation: vfxCastleBeam 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: vfxCastleBeam 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spellCutInHold {
+  0% {
+    opacity: 0;
+    transform: scale(1.25) translateY(12px);
+    filter: blur(4px);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0px);
+  }
+  84% {
+    opacity: 1;
+    transform: scale(1.01) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+}
+
+.spell-cutin-anim {
+  animation: spellCutInHold 2100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

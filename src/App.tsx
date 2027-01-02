@@ -3024,15 +3024,19 @@ export const App: React.FC = () => {
             const nextPieces = { ...parsed.pieces };
             nextPieces[swapSq] = { color: botCol, type: 'k' };
             nextPieces[botKingSq] = { color: botCol, type: 'p' };
-            const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, '-');
+            const nextCastling =
+              parsed.castling.replace(botCol === 'w' ? /[KQ]/g : /[kq]/g, '') || '-';
+            const nextFen = buildPseudoFenFromPieces(nextPieces, humanCol, nextCastling);
+            // Highlight ONLY the King's old square (decoy King stays visible there, hiding swapSq!)
             const nextMoves = [
               ...serializedMoves,
-              { from: botKingSq, to: swapSq, san: 'Пётр I!' },
+              { from: botKingSq, to: botKingSq, san: 'Пётр I!' },
             ];
             setSpellState({
               ...workingSpell,
               mana: { ...workingSpell.mana, [botCol]: workingSpell.mana[botCol] - 6 },
               peterDisguiseTurns: { ...workingSpell.peterDisguiseTurns, [botCol]: 4 },
+              decoyKingSquare: { ...workingSpell.decoyKingSquare, [botCol]: botKingSq },
               quickSpellUsedThisTurn: false,
             });
             setSerializedMoves(nextMoves);
@@ -3046,11 +3050,11 @@ export const App: React.FC = () => {
               image: './icons/spell-peter1.jpg',
               title: { ru: 'ДЕБЮТ ПЕТРА I!', en: "PETER I'S GAMBIT!" },
               subtitle: {
-                ru: 'Король соперника замаскировался среди пешек! Используйте «Допрос»!',
-                en: 'Enemy King disguised among pawns! Use Interrogate to unmask!',
+                ru: 'Король подменил себя пешкой и скрылся! Используйте «Допрос КГБ»!',
+                en: 'Enemy King left a decoy and hid among pawns! Use Interrogate!',
               },
             });
-            window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 1550);
+            window.setTimeout(() => setSpellCutIn((c) => (c?.id === cutId ? null : c)), 2150);
             setIsBotThinking(false);
             return;
           }
@@ -3831,7 +3835,7 @@ export const App: React.FC = () => {
 
     const timer = window.setTimeout(() => {
       setVfxEvent((curr) => (curr && curr.id === evId ? null : curr));
-    }, 980);
+    }, 1550);
     return () => window.clearTimeout(timer);
   }, [editVfxEnabled, isEditorMode, startFen, serializedMoves, activePly, kingInCheckSquare]);
 
@@ -3848,7 +3852,7 @@ export const App: React.FC = () => {
       setSpellCutIn({ id, spellId, caster, title, subtitle, image });
       window.setTimeout(() => {
         setSpellCutIn((curr) => (curr && curr.id === id ? null : curr));
-      }, spellId === 'peter-gambit' ? 1600 : 1250);
+      }, 2150);
     },
     []
   );
@@ -3992,7 +3996,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Instant Spell 2: Peter I's Gambit (Ultimate — consumes turn + Peter I scepter cut-in!)
+      // Instant Spell 2: Peter I's Gambit (Ultimate — consumes turn, highlights ONLY old King square with decoy King!)
       if (spellId === 'peter-gambit') {
         const kSq = findKingSquare(parsed.pieces, spellActiveColor);
         if (!kSq || spellState.kingPocket[spellActiveColor]) return;
@@ -4000,16 +4004,17 @@ export const App: React.FC = () => {
           .filter(([, p]) => p.color === spellActiveColor && p.type === 'p')
           .map(([sq]) => sq);
         const nextPieces = { ...parsed.pieces };
-        let destSq = kSq;
         if (friendlyPawns.length > 0) {
-          destSq = friendlyPawns[Math.floor(Math.random() * friendlyPawns.length)];
+          const destSq = friendlyPawns[Math.floor(Math.random() * friendlyPawns.length)];
           nextPieces[destSq] = { color: spellActiveColor, type: 'k' };
           nextPieces[kSq] = { color: spellActiveColor, type: 'p' };
         }
-        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, '-');
+        const nextCastling =
+          parsed.castling.replace(spellActiveColor === 'w' ? /[KQ]/g : /[kq]/g, '') || '-';
+        const nextFen = buildPseudoFenFromPieces(nextPieces, enemy, nextCastling);
         const nextMoves = [
           ...serializedMoves,
-          { from: kSq, to: destSq, san: 'Пётр I!' },
+          { from: kSq, to: kSq, san: 'Пётр I!' },
         ];
         setSpellState((prev) => ({
           ...prev,
@@ -4020,6 +4025,10 @@ export const App: React.FC = () => {
           peterDisguiseTurns: {
             ...prev.peterDisguiseTurns,
             [spellActiveColor]: 4,
+          },
+          decoyKingSquare: {
+            ...prev.decoyKingSquare,
+            [spellActiveColor]: friendlyPawns.length > 0 ? kSq : null,
           },
           quickSpellUsedThisTurn: false,
         }));
@@ -4077,6 +4086,9 @@ export const App: React.FC = () => {
           peterDisguiseTurns: foundKing
             ? { ...prev.peterDisguiseTurns, [enemy]: 0 }
             : prev.peterDisguiseTurns,
+          decoyKingSquare: foundKing
+            ? { ...prev.decoyKingSquare, [enemy]: null }
+            : prev.decoyKingSquare,
           verifiedNotKing: foundKing
             ? prev.verifiedNotKing
             : [...prev.verifiedNotKing, square],
@@ -4872,6 +4884,13 @@ export const App: React.FC = () => {
                         ? (['w', 'b'] as PieceColor[]).filter(
                             (c) => spellState.peterDisguiseTurns[c] > 0
                           )
+                        : []
+                    }
+                    spellDecoyKingSquares={
+                      effectiveModeId === 'spell-chess'
+                        ? (['w', 'b'] as PieceColor[])
+                            .map((c) => spellState.decoyKingSquare[c])
+                            .filter((sq): sq is string => Boolean(sq))
                         : []
                     }
                     spellViewerColor={

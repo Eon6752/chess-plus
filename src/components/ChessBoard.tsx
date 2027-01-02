@@ -59,6 +59,7 @@ interface ChessBoardProps {
   spellFrozenSquares?: string[];
   spellShieldedSquares?: string[];
   spellDisguisedColors?: PieceColor[];
+  spellDecoyKingSquares?: string[];
   spellViewerColor?: PieceColor | null;
   spellVerifiedNotKing?: string[];
   spellTargetSquares?: string[];
@@ -124,6 +125,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   spellFrozenSquares = [],
   spellShieldedSquares = [],
   spellDisguisedColors = [],
+  spellDecoyKingSquares = [],
   spellViewerColor = null,
   spellVerifiedNotKing = [],
   spellTargetSquares = [],
@@ -589,9 +591,16 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 visiblePiece.type === 'k' &&
                 spellDisguisedColors.includes(visiblePiece.color)
             );
+            const isDecoyKingPawn = Boolean(
+              visiblePiece &&
+                visiblePiece.type === 'p' &&
+                spellDecoyKingSquares.includes(square)
+            );
             const renderedPiece: BoardPiece | undefined =
               visiblePiece && isDisguisedKing
                 ? { color: visiblePiece.color, type: 'p' }
+                : visiblePiece && isDecoyKingPawn
+                ? { color: visiblePiece.color, type: 'k' }
                 : visiblePiece;
 
             return (

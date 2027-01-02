@@ -179,12 +179,62 @@ interface SpellCutInOverlayProps {
   language: Language;
 }
 
+const SPELL_CUTIN_IMAGE: Record<SpellId, string> = {
+  'peter-gambit': './icons/spell-peter1.jpg',
+  interrogate: './icons/spell-interrogate.jpg',
+  freeze: './icons/spell-freeze.jpg',
+  shield: './icons/spell-shield.jpg',
+  'extra-square': './icons/spell-extra-square.jpg',
+  'summon-pawn': './icons/spell-summon-pawn.jpg',
+  teleport: './icons/spell-teleport.jpg',
+};
+
+const SPELL_CUTIN_ACCENT: Record<SpellId, { border: string; badge: string; title: string }> = {
+  'peter-gambit': {
+    border: 'border-amber-400/75',
+    badge: 'bg-amber-400 text-black',
+    title: 'text-amber-300',
+  },
+  interrogate: {
+    border: 'border-sky-400/75',
+    badge: 'bg-sky-400 text-black',
+    title: 'text-sky-300',
+  },
+  freeze: {
+    border: 'border-cyan-400/75',
+    badge: 'bg-cyan-400 text-black',
+    title: 'text-cyan-200',
+  },
+  shield: {
+    border: 'border-amber-300/75',
+    badge: 'bg-amber-300 text-black',
+    title: 'text-amber-200',
+  },
+  'extra-square': {
+    border: 'border-emerald-400/75',
+    badge: 'bg-emerald-400 text-black',
+    title: 'text-emerald-300',
+  },
+  'summon-pawn': {
+    border: 'border-lime-400/75',
+    badge: 'bg-lime-400 text-black',
+    title: 'text-lime-300',
+  },
+  teleport: {
+    border: 'border-violet-400/75',
+    badge: 'bg-violet-400 text-black',
+    title: 'text-violet-200',
+  },
+};
+
 export const SpellCutInOverlay: React.FC<SpellCutInOverlayProps> = ({
   event,
   language,
 }) => {
   if (!event) return null;
-  const isPeter = event.spellId === 'peter-gambit';
+  const imgSrc = event.image || SPELL_CUTIN_IMAGE[event.spellId];
+  const accent = SPELL_CUTIN_ACCENT[event.spellId];
+  const def = SPELL_CATALOG.find((s) => s.id === event.spellId);
 
   return (
     <div
@@ -193,48 +243,38 @@ export const SpellCutInOverlay: React.FC<SpellCutInOverlayProps> = ({
       aria-hidden="true"
     >
       <div
-        className={`vfx-banner-slam relative overflow-hidden rounded-3xl border shadow-2xl max-w-[min(92vw,440px)] w-full ${
-          isPeter
-            ? 'border-amber-400/70 bg-[#0b0a10]'
-            : 'border-[#CBB7FF]/45 bg-[#0e0f18]/95 backdrop-blur-xl'
-        }`}
+        className={`spell-cutin-anim relative overflow-hidden rounded-3xl border-2 shadow-2xl max-w-[min(92vw,440px)] w-full bg-[#0b0a10] ${accent.border}`}
       >
-        {isPeter && event.image ? (
-          <div className="relative">
-            <img
-              src={event.image}
-              alt="Peter I"
-              className="w-full h-44 sm:h-52 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-            <div className="absolute bottom-3 left-4 right-4 text-left space-y-0.5">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-amber-400 text-black">
-                <Crown className="w-3 h-3" />
-                <span>{language === 'ru' ? 'Ультимейт' : 'Ultimate'}</span>
-              </div>
-              <div className="font-display text-xl sm:text-2xl font-extrabold text-amber-300 drop-shadow">
-                {event.title[language]}
-              </div>
-              <div className="text-xs text-zinc-200 font-medium">
-                {event.subtitle[language]}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="px-5 py-4 flex items-center gap-3.5 text-white">
-            <div className="w-11 h-11 rounded-2xl bg-[#5B4FE0]/30 border border-[#CBB7FF]/40 flex items-center justify-center text-[#CBB7FF] shrink-0">
+        <div className="relative">
+          <img
+            src={imgSrc}
+            alt={event.title[language]}
+            className="w-full h-44 sm:h-52 object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/35 to-transparent" />
+          <div className="absolute bottom-3 left-4 right-4 text-left space-y-0.5">
+            <div
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${accent.badge}`}
+            >
               {SPELL_ICON[event.spellId]}
+              <span>
+                {def?.category === 'ultimate'
+                  ? language === 'ru'
+                    ? 'Ультимейт'
+                    : 'Ultimate'
+                  : language === 'ru'
+                  ? 'Быстрый навык'
+                  : 'Quick Skill'}
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="font-display text-lg font-extrabold tracking-tight text-white">
-                {event.title[language]}
-              </div>
-              <div className="text-xs text-zinc-300 leading-snug">
-                {event.subtitle[language]}
-              </div>
+            <div className={`font-display text-xl sm:text-2xl font-extrabold drop-shadow ${accent.title}`}>
+              {event.title[language]}
+            </div>
+            <div className="text-xs text-zinc-100 font-medium leading-snug">
+              {event.subtitle[language]}
             </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

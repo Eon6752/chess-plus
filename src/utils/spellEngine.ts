@@ -154,6 +154,8 @@ export interface SpellChessState {
   shielded: { square: string; owner: PieceColor }[];
   /** Remaining turns of Peter I disguise per color (0 = not disguised) */
   peterDisguiseTurns: Record<PieceColor, number>;
+  /** Square where the decoy Pawn looks like a King during Peter I disguise */
+  decoyKingSquare: Record<PieceColor, string | null>;
   /** Off-board extra King square pocket (null if King is on the main 8x8 board) */
   kingPocket: Record<PieceColor, OffBoardKingPocket | null>;
   /** Enemy pawn squares already interrogated & confirmed NOT to be King */
@@ -173,20 +175,21 @@ export interface SpellCutInEvent {
 
 export const PIECE_MANA_VALUE: Record<PieceRole, number> = {
   p: 1,
-  n: 3,
-  b: 3,
-  r: 5,
-  q: 9,
+  n: 2,
+  b: 2,
+  r: 3,
+  q: 5,
   k: 0,
 };
 
 export function createInitialSpellState(): SpellChessState {
   return {
-    mana: { w: 2, b: 2 },
+    mana: { w: 1, b: 1 },
     turnCount: { w: 0, b: 0 },
     frozen: [],
     shielded: [],
     peterDisguiseTurns: { w: 0, b: 0 },
+    decoyKingSquare: { w: null, b: null },
     kingPocket: { w: null, b: null },
     verifiedNotKing: [],
     quickSpellUsedThisTurn: false,
@@ -368,20 +371,50 @@ export function generateSpellLegalMoves(
           }
         }
       }
-      // Simple castling
+      // Castling (only if rook is present and not frozen)
       if (turn === 'w' && sq === 'e1') {
-        if (castling.includes('K') && !pieces['f1'] && !pieces['g1'] && pieces['h1']?.type === 'r' && pieces['h1']?.color === 'w') {
+        if (
+          castling.includes('K') &&
+          !pieces['f1'] &&
+          !pieces['g1'] &&
+          pieces['h1']?.type === 'r' &&
+          pieces['h1']?.color === 'w' &&
+          !frozenSet.has('h1')
+        ) {
           moves.push({ from: 'e1', to: 'g1', isCastle: true });
         }
-        if (castling.includes('Q') && !pieces['d1'] && !pieces['c1'] && !pieces['b1'] && pieces['a1']?.type === 'r' && pieces['a1']?.color === 'w') {
+        if (
+          castling.includes('Q') &&
+          !pieces['d1'] &&
+          !pieces['c1'] &&
+          !pieces['b1'] &&
+          pieces['a1']?.type === 'r' &&
+          pieces['a1']?.color === 'w' &&
+          !frozenSet.has('a1')
+        ) {
           moves.push({ from: 'e1', to: 'c1', isCastle: true });
         }
       }
       if (turn === 'b' && sq === 'e8') {
-        if (castling.includes('k') && !pieces['f8'] && !pieces['g8'] && pieces['h8']?.type === 'r' && pieces['h8']?.color === 'b') {
+        if (
+          castling.includes('k') &&
+          !pieces['f8'] &&
+          !pieces['g8'] &&
+          pieces['h8']?.type === 'r' &&
+          pieces['h8']?.color === 'b' &&
+          !frozenSet.has('h8')
+        ) {
           moves.push({ from: 'e8', to: 'g8', isCastle: true });
         }
-        if (castling.includes('q') && !pieces['d8'] && !pieces['c8'] && !pieces['b8'] && pieces['a8']?.type === 'r' && pieces['a8']?.color === 'b') {
+        if (
+          castling.includes('q') &&
+          !pieces['d8'] &&
+          !pieces['c8'] &&
+          !pieces['b8'] &&
+          pieces['a8']?.type === 'r' &&
+          pieces['a8']?.color === 'b' &&
+          !frozenSet.has('a8')
+        ) {
           moves.push({ from: 'e8', to: 'c8', isCastle: true });
         }
       }
@@ -510,24 +543,38 @@ export function executeSpellBoardMove(
     mover === 'b' ? parsed.fullmove + 1 : parsed.fullmove
   );
 
-  // Advance turn mana & durations
+  // Advance turn mana & durations (rebalanced slower gain!)
   const nextTurnCount = spellState.turnCount[mover] + 1;
   let manaGain = capturedPiece ? PIECE_MANA_VALUE[capturedPiece.type] : 0;
   if (legal.isCastle) manaGain += 1;
-  if (legal.promotion) manaGain += 2;
-  if (nextTurnCount % 3 === 0) manaGain += 1;
+  if (legal.promotion) manaGain += 1;
+  if (nextTurnCount % 4 === 0) manaGain += 1;
+
+  const nextMoverDisguise = Math.max(0, spellState.peterDisguiseTurns[mover] - 1);
+  const nextDecoy: Record<PieceColor, string | null> = {
+    w:
+      spellState.decoyKingSquare.w === from || spellState.decoyKingSquare.w === to
+        ? null
+        : spellState.decoyKingSquare.w,
+    b:
+      spellState.decoyKingSquare.b === from || spellState.decoyKingSquare.b === to
+        ? null
+        : spellState.decoyKingSquare.b,
+  };
+  if (nextMoverDisguise === 0) {
+    nextDecoy[mover] = null;
+  }
 
   // Update frozen/shielded squares & Peter I countdown
   const nextSpellState: SpellChessState = {
     mana: {
       ...spellState.mana,
-      [mover]: Math.min(20, spellState.mana[mover] + manaGain),
+      [mover]: Math.min(15, spellState.mana[mover] + manaGain),
     },
     turnCount: {
       ...spellState.turnCount,
       [mover]: nextTurnCount,
     },
-    // Mover's frozen pieces thaw after mover finishes their turn; enemy's shields expire when enemy starts next turn (wait: mover's own shields persist until mover's next turn, enemy's shields expire now!)
     frozen: spellState.frozen
       .filter((f) => f.owner !== mover)
       .map((f) => (f.square === from ? { ...f, square: to } : f)),
@@ -536,8 +583,9 @@ export function executeSpellBoardMove(
       .map((s) => (s.square === from ? { ...s, square: to } : s)),
     peterDisguiseTurns: {
       ...spellState.peterDisguiseTurns,
-      [mover]: Math.max(0, spellState.peterDisguiseTurns[mover] - 1),
+      [mover]: nextMoverDisguise,
     },
+    decoyKingSquare: nextDecoy,
     kingPocket: { ...spellState.kingPocket },
     verifiedNotKing: spellState.verifiedNotKing.filter((sq) => sq !== from && sq !== to),
     quickSpellUsedThisTurn: false,
@@ -546,7 +594,7 @@ export function executeSpellBoardMove(
   // Check bonus (+1 mana) if enemy King is now attacked
   const givesCheck = !winner && isSpellKingAttacked(nextFen, enemy, nextSpellState);
   if (givesCheck) {
-    nextSpellState.mana[mover] = Math.min(20, nextSpellState.mana[mover] + 1);
+    nextSpellState.mana[mover] = Math.min(15, nextSpellState.mana[mover] + 1);
   }
 
   let san = '';
