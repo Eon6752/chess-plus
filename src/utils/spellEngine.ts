@@ -258,7 +258,8 @@ export function buildPseudoFenFromPieces(
   nextTurn: PieceColor,
   castling = 'KQkq',
   halfmove = 0,
-  fullmove = 1
+  fullmove = 1,
+  enPassant = '-'
 ): string {
   const rows: string[] = [];
   for (const r of RANKS) {
@@ -279,7 +280,7 @@ export function buildPseudoFenFromPieces(
     if (empty > 0) rowStr += String(empty);
     rows.push(rowStr);
   }
-  return `${rows.join('/')} ${nextTurn} ${castling} - ${halfmove} ${fullmove}`;
+  return `${rows.join('/')} ${nextTurn} ${castling} ${enPassant || '-'} ${halfmove} ${fullmove}`;
 }
 
 function inBounds(f: number, r: number): boolean {
@@ -303,6 +304,7 @@ export interface SpellLegalMove {
   promotion?: PieceRole;
   captured?: PieceRole;
   isCastle?: boolean;
+  isEnPassant?: boolean;
 }
 
 /**
@@ -364,6 +366,22 @@ export function generateSpellLegalMoves(
             moves.push({ from: sq, to: target, promotion: 'q', captured: occ.type });
           } else {
             moves.push({ from: sq, to: target, captured: occ.type });
+          }
+        } else if (
+          !occ &&
+          parsed.enPassant &&
+          parsed.enPassant !== '-' &&
+          target === parsed.enPassant
+        ) {
+          const epCapSq = toSq(f + df, r);
+          const epVictim = pieces[epCapSq];
+          if (
+            epVictim &&
+            epVictim.color === enemy &&
+            epVictim.type === 'p' &&
+            !enemyShieldSet.has(epCapSq)
+          ) {
+            moves.push({ from: sq, to: target, captured: 'p', isEnPassant: true });
           }
         }
       }
@@ -541,11 +559,25 @@ export function executeSpellBoardMove(
   if (!legal) return null;
 
   const nextPieces = { ...parsed.pieces };
-  const capturedPiece = nextPieces[to];
+  let capturedPiece = nextPieces[to];
+  if (legal.isEnPassant) {
+    const epCapSq = `${to[0]}${from[1]}`;
+    capturedPiece = nextPieces[epCapSq];
+    delete nextPieces[epCapSq];
+  }
   delete nextPieces[from];
 
   const finalType: PieceRole = legal.promotion ? promotion || 'q' : moving.type;
   nextPieces[to] = { color: moving.color, type: finalType };
+
+  let nextEnPassant = '-';
+  if (moving.type === 'p') {
+    const fc = fromSq(from);
+    const tc = fromSq(to);
+    if (Math.abs(tc.r - fc.r) === 2) {
+      nextEnPassant = toSq(fc.f, (fc.r + tc.r) / 2);
+    }
+  }
 
   if (legal.isCastle) {
     if (to === 'g1' && nextPieces['h1']) {
@@ -657,7 +689,8 @@ export function executeSpellBoardMove(
     enemy,
     nextCastling,
     capturedPiece || moving.type === 'p' ? 0 : parsed.halfmove + 1,
-    mover === 'b' ? parsed.fullmove + 1 : parsed.fullmove
+    mover === 'b' ? parsed.fullmove + 1 : parsed.fullmove,
+    nextEnPassant
   );
 
   const nextTurnCount = spellState.turnCount[mover] + 1;
@@ -716,56 +749,197 @@ export function executeSpellBoardMove(
   };
 }
 
+const EVAL_PIECE_VAL: Record<PieceRole, number> = {
+  p: 100,
+  n: 325,
+  b: 340,
+  r: 510,
+  q: 920,
+  k: 20000,
+};
+
+function evaluateSpellPosition(
+  fen: string,
+  spellState: SpellChessState,
+  perspective: PieceColor
+): number {
+  const parsed = parsePseudoFen(fen);
+  let score = 0;
+
+  const urgentBombs = new Set(
+    spellState.pendingBombs
+      .filter((b) => b.turnsLeft <= 1)
+      .map((b) => b.square)
+  );
+  const allBombs = new Set(spellState.pendingBombs.map((b) => b.square));
+  const frozenSet = new Set(spellState.frozen.map((f) => f.square));
+  const shieldedSet = new Set(spellState.shielded.map((s) => s.square));
+
+  let hasMyKing = Boolean(spellState.kingPocket[perspective]);
+  const opp: PieceColor = perspective === 'w' ? 'b' : 'w';
+  let hasOppKing = Boolean(spellState.kingPocket[opp]);
+
+  for (const [sq, p] of Object.entries(parsed.pieces)) {
+    const sign = p.color === perspective ? 1 : -1;
+    if (p.type === 'k') {
+      if (p.color === perspective) hasMyKing = true;
+      else hasOppKing = true;
+    }
+
+    let val = EVAL_PIECE_VAL[p.type];
+    const { f, r } = fromSq(sq);
+    const centerDist = Math.abs(3.5 - f) + Math.abs(3.5 - r);
+
+    if (p.type === 'p') {
+      // Reward advancing pawns toward promotion
+      const advance = p.color === 'w' ? 6 - r : r - 1;
+      val += advance * 14 + (f >= 2 && f <= 5 ? 12 : 0);
+    } else if (p.type === 'n' || p.type === 'b') {
+      // Reward active central minor pieces, penalize back rank
+      val += Math.round((5 - centerDist) * 10);
+      const backRank = p.color === 'w' ? 7 : 0;
+      if (r === backRank) val -= 22;
+    } else if (p.type === 'q') {
+      val += Math.round((4 - centerDist) * 4);
+    } else if (p.type === 'k') {
+      // Encourage safe castled king corners in middlegame
+      const backRank = p.color === 'w' ? 7 : 0;
+      if (r === backRank && (f <= 2 || f >= 6)) val += 35;
+      else if (r >= 2 && r <= 5) val -= 45;
+    }
+
+    if (frozenSet.has(sq)) val -= Math.round(EVAL_PIECE_VAL[p.type] * 0.25);
+    if (shieldedSet.has(sq)) val += 45;
+    if (urgentBombs.has(sq) && !shieldedSet.has(sq)) {
+      val -= p.type === 'k' ? 6000 : Math.round(EVAL_PIECE_VAL[p.type] * 0.85);
+    } else if (allBombs.has(sq) && !shieldedSet.has(sq)) {
+      val -= p.type === 'k' ? 400 : 80;
+    }
+
+    score += sign * val;
+  }
+
+  if (!hasMyKing) return -25000;
+  if (!hasOppKing) return 25000;
+
+  score += (spellState.mana[perspective] - spellState.mana[opp]) * 18;
+  return score;
+}
+
+function orderSpellMoves(moves: SpellLegalMove[]): SpellLegalMove[] {
+  return [...moves].sort((a, b) => {
+    const scoreA =
+      (a.captured ? EVAL_PIECE_VAL[a.captured] * 10 : 0) +
+      (a.promotion ? 8500 : 0) +
+      (a.isCastle ? 120 : 0);
+    const scoreB =
+      (b.captured ? EVAL_PIECE_VAL[b.captured] * 10 : 0) +
+      (b.promotion ? 8500 : 0) +
+      (b.isCastle ? 120 : 0);
+    return scoreB - scoreA;
+  });
+}
+
 /**
- * Smart Spell Chess AI move selector (bomb-aware, capture-aware, Archmage-enhanced!).
+ * Strong Tactical Spell Chess AI (Alpha-Beta Minimax: 3-ply for Archmage, 2-ply for standard bots).
+ * Never hangs its King, avoids bomb blasts, sees 2-3 ply captures & defenses!
  */
 export function pickSpellBotMove(
   fen: string,
   spellState: SpellChessState,
   isArchmage = false
 ): SpellLegalMove | null {
-  const moves = generateSpellLegalMoves(fen, spellState);
-  if (moves.length === 0) return null;
+  const rawMoves = generateSpellLegalMoves(fen, spellState);
+  if (rawMoves.length === 0) return null;
+
+  // Immediate King capture = instant win!
+  const instantWin = rawMoves.find((m) => m.captured === 'k');
+  if (instantWin) return instantWin;
 
   const parsed = parsePseudoFen(fen);
   const botCol = parsed.turn;
-  const urgentBombs = new Set(
-    spellState.pendingBombs
-      .filter((b) => b.caster !== botCol && b.turnsLeft <= 1)
-      .map((b) => b.square)
-  );
-  const allBombs = new Set(spellState.pendingBombs.map((b) => b.square));
+  const maxDepth = isArchmage ? 3 : 2;
+  const deadline = Date.now() + (isArchmage ? 140 : 60);
 
-  let best: SpellLegalMove = moves[0];
-  let bestScore = -99999;
-
-  for (const m of moves) {
-    let score = Math.random() * (isArchmage ? 8 : 18);
-    const mover = parsed.pieces[m.from];
-    if (m.captured === 'k') return m; // Instant win!
-    if (m.captured) score += PIECE_MANA_VALUE[m.captured] * 140;
-    if (m.promotion) score += 780;
-    if (m.isCastle) score += 75;
-
-    // Evacuate pieces standing on an about-to-explode Bombardment square!
-    if (urgentBombs.has(m.from) && !allBombs.has(m.to)) {
-      const val = mover?.type === 'k' ? 1200 : (mover ? PIECE_MANA_VALUE[mover.type] * 160 : 100);
-      score += val;
-    }
-    // Never step onto a pending bomb square!
-    if (allBombs.has(m.to)) {
-      score -= mover?.type === 'k' ? 1500 : 320;
+  const negamax = (
+    curFen: string,
+    curSpell: SpellChessState,
+    depth: number,
+    alpha: number,
+    beta: number,
+    color: PieceColor
+  ): number => {
+    if (depth === 0 || Date.now() > deadline) {
+      return evaluateSpellPosition(curFen, curSpell, color);
     }
 
-    if (['d4', 'e4', 'd5', 'e5', 'c4', 'f4', 'c5', 'f5'].includes(m.to)) {
-      score += 24;
+    const moves = orderSpellMoves(generateSpellLegalMoves(curFen, curSpell));
+    if (moves.length === 0) {
+      return evaluateSpellPosition(curFen, curSpell, color);
     }
-    if (mover?.type === 'n' || mover?.type === 'b') score += 14;
+
+    let bestVal = -999999;
+    const nextColor: PieceColor = color === 'w' ? 'b' : 'w';
+    // At leaf-adjacent depth, cap branching to top tactical + positional moves to stay fast
+    const limit = depth === 1 ? Math.min(moves.length, 24) : moves.length;
+
+    for (let i = 0; i < limit; i++) {
+      const m = moves[i];
+      if (m.captured === 'k') {
+        return 25000 + depth * 100;
+      }
+      const res = executeSpellBoardMove(curFen, m.from, m.to, curSpell, m.promotion);
+      if (!res) continue;
+
+      let val: number;
+      if (res.winner === color) {
+        val = 25000 + depth * 100;
+      } else if (res.winner === nextColor) {
+        val = -25000 - depth * 100;
+      } else {
+        val = -negamax(res.nextFen, res.nextSpellState, depth - 1, -beta, -alpha, nextColor);
+      }
+
+      if (val > bestVal) bestVal = val;
+      if (val > alpha) alpha = val;
+      if (alpha >= beta) break;
+    }
+    return bestVal;
+  };
+
+  const orderedRoot = orderSpellMoves(rawMoves);
+  let bestMove = orderedRoot[0];
+  let bestScore = -999999;
+  const oppCol: PieceColor = botCol === 'w' ? 'b' : 'w';
+
+  for (const m of orderedRoot) {
+    const res = executeSpellBoardMove(fen, m.from, m.to, spellState, m.promotion);
+    if (!res) continue;
+
+    let score: number;
+    if (res.winner === botCol) {
+      return m;
+    } else if (res.winner === oppCol) {
+      score = -25000;
+    } else {
+      score = -negamax(
+        res.nextFen,
+        res.nextSpellState,
+        maxDepth - 1,
+        -999999,
+        -bestScore + 40,
+        oppCol
+      );
+    }
+
+    // Tiny jitter only among near-equal moves so games stay varied without blundering
+    score += Math.random() * (isArchmage ? 4 : 14);
 
     if (score > bestScore) {
       bestScore = score;
-      best = m;
+      bestMove = m;
     }
   }
-  return best;
+
+  return bestMove;
 }

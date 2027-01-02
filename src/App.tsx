@@ -3018,6 +3018,7 @@ export const App: React.FC = () => {
 
         const botKingSq = findKingSquare(parsed.pieces, botCol);
         const botKingEdge = botKingSq ? getEdgeForSquare(botKingSq) : null;
+        const botKingInDanger = isSpellKingAttacked(workingFen, botCol, workingSpell);
 
         // 2. Quick Spell: Extra Square if King is attacked on edge
         if (
@@ -3025,7 +3026,7 @@ export const App: React.FC = () => {
           botKingEdge &&
           !workingSpell.quickSpellUsedThisTurn &&
           workingSpell.mana[botCol] >= 4 &&
-          isSpellKingAttacked(workingFen, botCol, workingSpell)
+          botKingInDanger
         ) {
           const nextPieces = { ...parsed.pieces };
           delete nextPieces[botKingSq];
@@ -3096,7 +3097,8 @@ export const App: React.FC = () => {
             );
           }
         } else if (
-          // 4. Ultimate: Genghis Khan's Horde (9 mana — spawns up to 8 knights on 3rd/6th rank!)
+          // 4. Ultimate: Genghis Khan's Horde (9 mana — only when King is NOT under immediate attack!)
+          !botKingInDanger &&
           workingSpell.mana[botCol] >= 9 &&
           Math.random() < (isArchmage ? 0.72 : 0.35)
         ) {
